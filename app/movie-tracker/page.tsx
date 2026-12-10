@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/supabaseClient";
+import { logWatchedMovieOnToday } from "@/lib/logWatchedMovieOnToday";
 
 const actions = [
   { label: "Add a Movie", href: "/movie-tracker/add", variant: "primary" as const },
@@ -77,6 +78,7 @@ export default function HomePage() {
   // watched modal
   const [watchingId, setWatchingId] = useState<string | null>(null);
   const [watchedDate, setWatchedDate] = useState<string>(todayISO());
+  const [savingWatched, setSavingWatched] = useState(false);
   const [watchedNote, setWatchedNote] = useState<string>("");
   const watchingRow = useMemo(
     () => rows.find((r) => r.id === watchingId) ?? null,
@@ -344,12 +346,14 @@ try {
   }
 
   async function confirmMarkWatched() {
+    if (savingWatched) return;
     if (!watchingRow) {
       setWatchingId(null);
       return;
     }
 
     // capture the priority before we null it out
+    setSavingWatched(true);
     const watchedPriority = watchingRow.priority;
 
     const extra = watchedNote.trim();
@@ -377,11 +381,17 @@ try {
 
     if (error) {
       alert(`Mark watched failed: ${error.message}`);
+      setSavingWatched(false);
       return;
     }
 
-    // Close the modal immediately
+    const plannerError = await logWatchedMovieOnToday(watchingRow.id);
+    if (plannerError) {
+      alert(`Movie marked watched, but Today's content could not be updated: ${plannerError.message}`);
+    }
+
     setWatchingId(null);
+    setSavingWatched(false);
 
     // Rebalance priorities: close the gap by decrementing all priorities above the watched one
     // (ignore null and OD=99)
@@ -652,6 +662,7 @@ try {
               <button
                 type="button"
                 onClick={confirmMarkWatched}
+                disabled={savingWatched}
                 className="h-11 flex-1 rounded-xl bg-white text-black font-semibold"
               >
                 Save

@@ -95,7 +95,7 @@ function midnight(today: string, offset: number) {
   return date.toISOString();
 }
 
-export async function fetchAppleForecast(today: string) {
+export async function fetchAppleForecast(today: string, latitude = weatherLocation.latitude, longitude = weatherLocation.longitude) {
   const start = midnight(today, -1);
   const end = midnight(today, 10);
   const params = new URLSearchParams({ dataSets: "currentWeather,forecastHourly,forecastDaily",
@@ -103,7 +103,7 @@ export async function fetchAppleForecast(today: string) {
   const origin = "https://weatherkit.apple.com";
   const options = { headers: { Authorization: "Bearer " + await token() }, cache: "no-store" as const, signal: AbortSignal.timeout(15000) };
   const [weather, attribution] = await Promise.all([
-    fetch(origin + "/api/v1/weather/en/" + weatherLocation.latitude + "/" + weatherLocation.longitude + "?" + params, options),
+    fetch(origin + "/api/v1/weather/en/" + latitude + "/" + longitude + "?" + params, options),
     fetch(origin + "/attribution/en", options),
   ]);
   if (!weather.ok || !attribution.ok) throw new Error("WeatherKit returned " + weather.status + "/" + attribution.status);

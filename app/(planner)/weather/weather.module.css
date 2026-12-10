@@ -22,7 +22,7 @@
 .day strong,.hour strong { font-weight: 600; }
 .symbol { display: grid; justify-items: center; line-height: 1.15; }
 .symbol small { font-size: 11px; color: #a7eeff; font-weight: 700; }
-.low,.day strong:last-child { text-align: right; }
+.low,.day > strong:last-child { text-align: right; }
 .low { color: #d8e1f2; }
 .track { position: relative; height: 6px; border-radius: 6px; background: #17234340; }
 .track i,.track b { position: absolute; border-radius: inherit; height: 100%; min-width: 3px; }
@@ -30,3 +30,6 @@
 .wrap footer { text-align: center; font-size: 12px; }
 .wrap a,.status button { text-decoration: underline; }
 .day:hover { background: #ffffff0d; }
+
+.dayName { min-width: 0; }
+.dayName small { display: block; font-size: 11px; color: #d8e1f2; overflow-wrap: anywhere; line-height: 1.15; padding-bottom: 3px; }

@@ -1,6 +1,6 @@
 import { weatherLocation, type Forecast } from "@/lib/weather";
 
-export async function fetchOpenMeteo(signal: AbortSignal): Promise<Forecast> {
+export async function fetchOpenMeteo(signal: AbortSignal, latitude = weatherLocation.latitude, longitude = weatherLocation.longitude): Promise<Forecast> {
   // Anchor the requested dates to New York even when the device is traveling.
   const today = new Intl.DateTimeFormat("en-CA", {
     timeZone: weatherLocation.timezone, year: "numeric", month: "2-digit", day: "2-digit",
@@ -11,8 +11,8 @@ export async function fetchOpenMeteo(signal: AbortSignal): Promise<Forecast> {
     return date.toISOString().slice(0, 10);
   };
   const params = new URLSearchParams({
-    latitude: String(weatherLocation.latitude),
-    longitude: String(weatherLocation.longitude),
+    latitude: String(latitude),
+    longitude: String(longitude),
     timezone: weatherLocation.timezone,
     temperature_unit: "fahrenheit",
     precipitation_unit: "inch",

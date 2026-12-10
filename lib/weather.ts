@@ -1,3 +1,4 @@
+import type { Trip } from "./weatherTrips";
 export const weatherLocation = {
   name: "Upper East Side",
   latitude: 40.7669,
@@ -7,6 +8,9 @@ export const weatherLocation = {
 
 type Reading = number | null;
 export type Forecast = {
+  trips?: Trip[];
+  currentName?: string;
+  dayAnchors?: number[];
   appleAttribution?: { logo: string; legal: string };
   current: {
     time: number;
@@ -33,13 +37,14 @@ export type Forecast = {
     temperature_2m_max: Reading[];
     weather_code: (string | Reading)[];
     precipitation_probability_max: Reading[];
+    precipitation_probability_from_hourly?: boolean[];
     sunrise: Reading[];
     sunset: Reading[];
   };
 };
 
-export async function fetchForecast(signal: AbortSignal): Promise<Forecast> {
-  const response = await fetch("/api/weather", { signal });
+export async function fetchForecast(signal: AbortSignal, trip?: { id: string; token: string }): Promise<Forecast> {
+  const response = await fetch(trip ? "/api/weather?trip=" + encodeURIComponent(trip.id) : "/api/weather", { signal, headers: trip ? { Authorization: "Bearer " + trip.token } : undefined });
   if (!response.ok) throw new Error("Forecast unavailable");
   return response.json();
 }

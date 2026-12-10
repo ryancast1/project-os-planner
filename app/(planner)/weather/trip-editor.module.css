@@ -1,0 +1,52 @@
+.editor {
+  display: grid;
+  gap: 20px;
+  max-width: 440px;
+  margin: 0 auto;
+  text-align: left;
+}
+.editorHeader { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.editor .editorHeader h2 { text-align: left; }
+.editorHeader button {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: #343b48;
+  font-size: 22px;
+  cursor: pointer;
+}
+.tripPickerRow { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: end; gap: 10px; }
+.tripPicker { display: grid; min-width: 0; gap: 5px; color: #d4dfed; font-size: 14px; }
+.tripForm, .tripEndpoint { display: grid; gap: 14px; min-width: 0; }
+.tripForm label { display: grid; gap: 5px; min-width: 0; color: #d4dfed; font-size: 14px; }
+.editor input:not([type="checkbox"]), .editor select {
+  appearance: auto;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: 44px;
+  padding: 6px 10px;
+  border: 1px solid #536070;
+  border-radius: 9px;
+  background: #282f3b;
+  color: #f5f8ff;
+  font-size: 16px;
+}
+.tripForm .allDay { display: flex; align-items: center; gap: 10px; min-height: 32px; cursor: pointer; }
+.allDay input { width: 18px; height: 18px; accent-color: #a8def5; }
+.tripDates { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 12px; }
+.tripForm small { color: #bdc7d8; font-size: 13px; }
+.tripForm small[role="alert"] { color: #ffb7ad; }
+.results { display: grid; max-height: 160px; overflow-y: auto; border: 1px solid #536070; border-radius: 9px; }
+.results button { padding: 10px 12px; text-align: left; }
+.results button + button { border-top: 1px solid #ffffff18; }
+.results button:hover { background: #303845; }
+.tripActions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.tripActions button, .addTrip { padding: 10px 14px; border-radius: 10px; min-height: 44px; background: #343b48; cursor: pointer; }
+.addTrip { white-space: nowrap; }
+.addTrip:disabled { opacity: .55; cursor: default; }
+.tripActions button[type="submit"] { color: #15202a; background: #bde7fa; font-weight: 600; }
+.tripActions .removeTrip { background: transparent; color: #ffb7ad; margin-left: auto; }
+@media (max-width: 380px) {
+  .tripDates { grid-template-columns: 1fr; }
+}

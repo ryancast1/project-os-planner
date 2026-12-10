@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { condition, weatherLocation, type Forecast } from "@/lib/weather";
+import { forecastDay, plannerDate, plannerHour, tripAt, tripsOnDate } from "@/lib/weatherTrips";
+import TripEditor from "./TripEditor";
 import Attribution from "./Attribution";
 import s from "./day-detail.module.css";
 
@@ -35,13 +37,32 @@ export default function DayDetail({ forecast, day, today, planner = false, onSel
   }, []);
   const [metric, setMetric] = useState<Metric>("temperature_2m");
   const { hourly, daily, current } = forecast;
-  const dayTitle = date.format((daily.sunrise[day] ?? daily.time[day]) * 1000);
+  const rain = daily.precipitation_probability_max[day];
+  const fromHourly = daily.precipitation_probability_from_hourly?.[day];
+  const anchor = forecastDay(forecast, day);
+  const dayTitle = date.format(anchor * 1000);
+  const [editing, setEditing] = useState(false);
+  const locationButton = useRef<HTMLButtonElement>(null);
+  function closeEditor() {
+    setEditing(false);
+    requestAnimationFrame(() => locationButton.current?.focus({ preventScroll: true }));
+  }
+  const trips = forecast.trips ?? [];
+  const dayKey = plannerDate(anchor);
+  const dayTrips = tripsOnDate(trips, dayKey);
   const hours = hourly.time.flatMap((time, index) =>
-    date.format(time * 1000) === dayTitle ? [{ time, index }] : []);
+    plannerDate(time) === dayKey ? [{ time, index }] : []);
   const currentHour = hours.findLastIndex(h => h.time <= current.time);
-  const [selectedHour, setSelectedHour] = useState<number | null>(null);
+  const [selection, setSelection] = useState<{ day: string; hour: number } | null>(null);
+  const selectedHour = selection?.day === dayKey ? selection.hour : null;
+  function setSelectedHour(hour: number) { setSelection({ day: dayKey, hour }); }
   const selected = Math.min(selectedHour ?? Math.max(currentHour, 0), hours.length - 1);
   const index = hours[selected]?.index;
+  const places = hours.map(h => tripAt(trips, plannerHour(h.time)));
+  const activeTrip = places[selected];
+  const locationNames = [...new Set(dayTrips.map(trip => trip.name))];
+  const hasLocationChange = places.some(place => place?.id !== places[0]?.id);
+  const changesPlace = (i: number) => i > 0 && places[i]?.id !== places[i - 1]?.id;
   const series = hours.map(h => hourly[metric][h.index]);
   const wind = metric === "wind_speed_10m";
   const gusts = wind ? hours.map(h => hourly.wind_gusts_10m?.[h.index] ?? null) : [];
@@ -56,7 +77,7 @@ export default function DayDetail({ forecast, day, today, planner = false, onSel
   const y = (v: number) => 184 - (v - bottom) / (top - bottom) * 138;
   const [icon, label] = condition(hourly.weather_code[index], hourly.is_day[index] === 1);
   const pathFor = (samples: (number | null)[]) => samples.map((v, i) => v == null ? "" :
-    (samples[i - 1] == null ? "M" : "L") + x(i) + " " + y(v)).join(" ");
+    (samples[i - 1] == null ? "M" : changesPlace(i) ? "L" + x(i) + " " + y(samples[i - 1]!) + " L" : "L") + x(i) + " " + y(v)).join(" ");
   const line = pathFor(series);
   const areas = line.trim().split(/(?=M)/).filter(Boolean).map(segment => {
     const coordinates = segment.trim().slice(1).split(/[ML]/);
@@ -75,7 +96,10 @@ export default function DayDetail({ forecast, day, today, planner = false, onSel
     const nearest = Math.round((chartX - x(0)) / (x(1) - x(0)));
     setSelectedHour(Math.max(0, Math.min(lastHour, nearest)));
   }
-  return <dialog ref={dialog} className={s.detail} aria-labelledby="weather-day-title" onCancel={onClose}>
+  return <dialog ref={dialog} className={s.detail} aria-labelledby={editing ? "trip-title" : "weather-day-title"} onCancel={event => {
+    if (editing) { event.preventDefault(); closeEditor(); } else onClose();
+  }}>
+    {editing ? <TripEditor date={dayKey} trips={trips} activeId={(activeTrip ?? dayTrips[0])?.id} close={closeEditor} /> : <>
     <header className={s.header}>
       <button className={s.arrow} aria-label={day === today ? "View yesterday" : "Previous day"} title={day === today ? "View yesterday" : "Previous day"} disabled={day === 0}
         onClick={() => onSelect(daily.time[day - 1])}><span aria-hidden="true">‹</span>{day === today && <small>Yesterday</small>}</button>
@@ -86,13 +110,13 @@ export default function DayDetail({ forecast, day, today, planner = false, onSel
     </header>
     {planner && <p className={s.synopsis}>
       {condition(daily.weather_code[day])[1]} · High {read(daily.temperature_2m_max[day], "temperature_2m")} · Low {read(daily.temperature_2m_min[day], "temperature_2m")}
-      {daily.precipitation_probability_max[day] != null && <> · {daily.precipitation_probability_max[day]}% chance of precipitation</>}
+      {rain != null && <> · {read(rain, "precipitation_probability")} {fromHourly ? "peak hourly " : ""}chance of precipitation</>}
     </p>}
     <select className={s.metricSelect} aria-label="Chart metric" value={metric}
       onChange={event => setMetric(event.target.value as Metric)}>
       {(Object.keys(metrics) as Metric[]).map(m => <option key={m} value={m}>{metrics[m][0]}</option>)}
     </select>
-    <p className={s.detailTime}>{hours[selected] && hour.format(hours[selected].time * 1000)} · {metrics[metric][0]}</p>
+    <p className={s.detailTime}>{hours[selected] && hour.format(hours[selected].time * 1000)} · {metrics[metric][0]}{hasLocationChange && <> · {activeTrip?.name ?? weatherLocation.name}</>}</p>
     <p className={s.reading}>{read(activeValue, metric)} <span title={label} role="img" aria-label={label}>{icon}</span></p>
     {wind && <div className={s.windLegend}>
       <span>Sustained</span><span>Gusts {read(gust, metric)}</span>
@@ -134,9 +158,8 @@ export default function DayDetail({ forecast, day, today, planner = false, onSel
       {hours.map(({ time, index: i }, j) => {
         const h = hour.format(time * 1000);
         const [hourIcon, conditions] = condition(hourly.weather_code[i], hourly.is_day[i] === 1);
-        return <g key={time}><text x={x(j)} y="25" textAnchor="middle">
-          <title>{h} · {conditions}</title>{hourIcon}
-        </text>
+        return <g key={time}>{changesPlace(j) && <path d={`M${x(j)} 32 V184`} stroke="#ffffff66" strokeDasharray="2 3"><title>{places[j]?.name ?? weatherLocation.name}</title></path>}
+          <g><title>{h} · {conditions}</title><text x={x(j)} y="25" textAnchor="middle">{hourIcon}</text></g>
           {["12 AM","6 AM","12 PM","6 PM"].includes(h) && <>
             <path d={`M${x(j)} 45 V184`} className={s.gridline} strokeDasharray="3 4" />
             <text x={x(j)} y="201" textAnchor={j === 0 ? "start" : "middle"}>{h}</text></>}</g>;
@@ -155,6 +178,13 @@ export default function DayDetail({ forecast, day, today, planner = false, onSel
       const time = daily[event][day];
       return <div key={event}><span>{event}</span><strong>{time == null ? "—" : clock.format(time * 1000)}</strong></div>;
     })}</div>
-    {forecast.appleAttribution && <footer className="mt-3"><Attribution forecast={forecast} /></footer>}
+    <footer className={s.locationFooter}>
+      <Attribution forecast={forecast} />
+      <button ref={locationButton} type="button" aria-label="Edit weather location" onClick={() => setEditing(true)}>
+        {locationNames.join(" / ") || weatherLocation.name}
+        <span aria-hidden="true">⌄</span>
+      </button>
+    </footer>
+    </>}
   </dialog>;
 }

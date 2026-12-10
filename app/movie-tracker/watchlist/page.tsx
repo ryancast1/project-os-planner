@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/supabaseClient";
+import { logWatchedMovieOnToday } from "@/lib/logWatchedMovieOnToday";
 
 type Row = {
   id: string;
@@ -319,7 +320,7 @@ export default function WatchlistPage() {
   }
 
   async function confirmWatched() {
-    if (!watchedModalId) return;
+    if (!watchedModalId || busyId) return;
 
     const row = rows.find((r) => r.id === watchedModalId);
     const watchedPriority = row?.priority ?? null;
@@ -343,6 +344,11 @@ export default function WatchlistPage() {
       setErr(error.message);
       setBusyId(null);
       return;
+    }
+
+    const plannerError = await logWatchedMovieOnToday(watchedModalId);
+    if (plannerError) {
+      setErr(`Movie marked watched, but Today's content could not be updated: ${plannerError.message}`);
     }
 
     setRows((cur) => cur.filter((r) => r.id !== watchedModalId));

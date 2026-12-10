@@ -4,6 +4,7 @@ import { useMemo, useState, useCallback, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
+import { logWatchedMovieOnToday } from "@/lib/logWatchedMovieOnToday";
 import { searchMovies, getMovieDetails, getPosterUrl, type TMDBSearchResult } from "@/lib/tmdb";
 
 type Category = "movie" | "documentary";
@@ -160,11 +161,21 @@ export default function AddMoviePage() {
       priority: onDeck ? 99 : null,
     };
 
-    const { error } = await supabase.from("movie_tracker").insert(payload);
+    const insert = supabase.from("movie_tracker").insert(payload);
+    const { data, error } = status === "watched"
+      ? await insert.select("id").single()
+      : { data: null, error: (await insert).error };
     if (error) {
       setMsg(`Save failed: ${error.message}`);
       setSaving(false);
       return;
+    }
+
+    if (data) {
+      const plannerError = await logWatchedMovieOnToday(data.id);
+      if (plannerError) {
+        alert(`Movie saved as watched, but Today's content could not be updated: ${plannerError.message}`);
+      }
     }
 
     setMsg("Saved ✓");

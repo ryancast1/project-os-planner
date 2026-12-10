@@ -9,7 +9,8 @@ import DayScheduleView, { type DayScheduleItem } from "@/components/DayScheduleV
 import DayDetail from "../weather/DayDetail";
 import Attribution from "../weather/Attribution";
 import { useForecast } from "../weather/useForecast";
-import { condition, weatherLocation } from "@/lib/weather";
+import { condition } from "@/lib/weather";
+import { forecastDay, plannerDate, tripsOnDate } from "@/lib/weatherTrips";
 import { NotesButton, NotesModal } from "@/components/DayNotes";
 import TaskDivider from "@/components/TaskDivider";
 import { hasTaskDivider, setTaskDivider, taskNoteText } from "@/lib/taskNotes";
@@ -463,35 +464,86 @@ function MoveSelect({
   moveTargets: MoveTarget[];
   compact?: boolean;
 }) {
+  const [customDate, setCustomDate] = useState<string | null>(null);
   const dayTargets = moveTargets.filter((t) => t.group === "days");
   const parkingTargets = moveTargets.filter((t) => t.group === "parking");
+  const selectedDate = value.startsWith("D|") ? value.slice(2) : null;
+  const isCustomTarget = selectedDate !== null && !dayTargets.some((target) => target.value === value);
+  const dateValue = customDate ?? (isCustomTarget ? selectedDate : null);
+  const showDatePicker = dateValue !== null;
 
   return (
-    <select
-      value={value}
-      onChange={(e) => onChange(e.target.value)}
-      className={clsx(
-        "shrink-0 rounded-lg border border-neutral-800 bg-neutral-950 px-2 text-neutral-200 outline-none",
-        compact ? "h-6 px-1.5 text-[11px]" : "h-8 text-[16px] sm:text-xs"
-      )}
-      aria-label="Move"
-      title="Move"
+    <div
+      className={clsx("min-w-0 max-w-full shrink-0", showDatePicker && "w-40 space-y-1")}
       onPointerDown={(e) => e.stopPropagation()}
+      onTouchStart={(e) => e.stopPropagation()}
+      onContextMenu={(e) => e.stopPropagation()}
     >
-      {dayTargets.map((t) => (
-        <option key={t.value} value={t.value}>
-          {t.label}
+      <select
+        value={showDatePicker ? "__custom_date__" : value}
+        onChange={(e) => {
+          const next = e.target.value;
+          if (next === "__custom_date__") {
+            setCustomDate(selectedDate ?? toISODate(plannerTodayDate()));
+          } else {
+            setCustomDate(null);
+            onChange(next);
+          }
+        }}
+        className={clsx(
+          "max-w-full rounded-lg border border-neutral-800 bg-neutral-950 px-2 text-neutral-200 outline-none",
+          compact ? "h-6 px-1.5 text-[11px]" : "h-8 text-[16px] sm:text-xs",
+          showDatePicker && "w-full",
+        )}
+        aria-label="Move"
+        title="Move"
+      >
+        {dayTargets.map((t) => (
+          <option key={t.value} value={t.value}>
+            {t.label}
+          </option>
+        ))}
+        <option value="__sep" disabled>
+          ──────────
         </option>
-      ))}
-      <option value="__sep" disabled>
-        ──────────
-      </option>
-      {parkingTargets.map((t) => (
-        <option key={t.value} value={t.value}>
-          {t.label}
-        </option>
-      ))}
-    </select>
+        {parkingTargets.map((t) => (
+          <option key={t.value} value={t.value}>
+            {t.label}
+          </option>
+        ))}
+        <option value="__custom_date__">Pick a date…</option>
+      </select>
+      {showDatePicker && (
+        <form
+          className="space-y-1"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!dateValue || dateValue === selectedDate) return;
+            setCustomDate(null);
+            onChange(`D|${dateValue}`);
+          }}
+        >
+          <input
+            type="date"
+            aria-label="Move to date"
+            value={dateValue}
+            onChange={(e) => setCustomDate(e.target.value)}
+            required
+            className={sheetDateTimeClass}
+          />
+          {customDate !== null && (
+            <div className="flex justify-end gap-1">
+              <button type="button" onClick={() => setCustomDate(null)} className="rounded-md border border-neutral-800 bg-neutral-950 px-2 py-1 text-xs text-neutral-300">
+                Cancel
+              </button>
+              <button type="submit" disabled={!dateValue || dateValue === selectedDate} className="rounded-md bg-neutral-100 px-2 py-1 text-xs font-semibold text-neutral-900 disabled:opacity-50">
+                Move
+              </button>
+            </div>
+          )}
+        </form>
+      )}
+    </div>
   );
 }
 
@@ -1419,6 +1471,8 @@ function EditSheet({
   const dayTargets = moveTargets.filter((t) => t.group === "days");
   const parkingTargets = moveTargets.filter((t) => t.group === "parking");
   const isDayTarget = targetValue.startsWith("D|");
+  const isCustomTarget = isDayTarget && !dayTargets.some((target) => target.value === targetValue);
+  const datePickerVisible = showDatePicker || isCustomTarget;
 
   if (!open || !item) return null;
 
@@ -1494,7 +1548,7 @@ function EditSheet({
             <div>
               <div className="mb-1 text-xs text-neutral-400">When</div>
               <select
-                value={targetValue}
+                value={datePickerVisible ? "__custom_date__" : targetValue}
                 onChange={(e) => {
                   if (e.target.value === "__custom_date__") {
                     setShowDatePicker(true);
@@ -1521,13 +1575,14 @@ function EditSheet({
                 ))}
                 <option value="__custom_date__">Pick a date…</option>
               </select>
-              {showDatePicker && (
+              {datePickerVisible && (
                 <div className="mt-2">
                   <input
                     type="date"
-                    value={customDate}
+                    value={showDatePicker ? customDate : targetValue.slice(2)}
                     onChange={(e) => {
                       const v = e.target.value;
+                      setShowDatePicker(true);
                       setCustomDate(v);
                       setTargetValue(v ? `D|${v}` : "none");
                     }}
@@ -1805,15 +1860,10 @@ function AddSheet({
   );
 }
 
-const weatherDate = new Intl.DateTimeFormat("en-CA", {
-  timeZone: weatherLocation.timezone, year: "numeric", month: "2-digit", day: "2-digit",
-});
-
 export default function PlannerPage() {
   const { forecast, failed: weatherFailed, retry: retryWeather } = useForecast();
   const [weatherDay, setWeatherDay] = useState<string | null>(null);
-  const weatherDates = useMemo(() => forecast?.daily.time.map((time, i) =>
-    weatherDate.format((forecast.daily.sunrise[i] ?? time) * 1000)) ?? [], [forecast]);
+  const weatherDates = useMemo(() => forecast?.daily.time.map((_, i) => plannerDate(forecastDay(forecast, i))) ?? [], [forecast]);
   const weatherIndex = weatherDay ? weatherDates.indexOf(weatherDay) : -1;
 
   function weatherButton(iso: string) {
@@ -1822,8 +1872,9 @@ export default function PlannerPage() {
     const low = forecast?.daily.temperature_2m_min[i];
     const high = forecast?.daily.temperature_2m_max[i];
     const range = low != null && high != null ? `${Math.round(high)}/${Math.round(low)}` : "";
+    const locations = [...new Set(tripsOnDate(forecast?.trips ?? [], iso).map(trip => trip.name))];
     const label = weatherFailed && !forecast ? "Retry weather forecast" :
-      [conditions, range && `High/low ${range} °F`, "View weather for " + iso].filter(Boolean).join(" · ");
+      [locations.join(" / "), conditions, range && `High/low ${range} °F`, "View weather for " + iso].filter(Boolean).join(" · ");
     return <button type="button" className="inline-flex shrink-0 items-center gap-1 rounded px-0.5 text-base leading-6 grayscale opacity-60 transition-opacity hover:opacity-90 focus-visible:opacity-100"
       title={label} aria-label={label} aria-haspopup="dialog" disabled={!!forecast && i < 0}
       onClick={event => {
@@ -6334,7 +6385,7 @@ setMovieItems(
 
       {forecast?.appleAttribution && <footer className="text-center"><Attribution forecast={forecast} /></footer>}
       {forecast && weatherIndex >= 0 && <DayDetail planner forecast={forecast} day={weatherIndex}
-        today={weatherDates.indexOf(weatherDate.format(forecast.current.time * 1000))}
+        today={weatherDates.indexOf(plannerDate(forecast.current.time))}
         onSelect={time => setWeatherDay(weatherDates[forecast.daily.time.indexOf(time)])}
         onClose={() => setWeatherDay(null)} />}
       {weatherDay && !forecast && <div className="fixed bottom-24 left-1/2 z-50 flex -translate-x-1/2 items-center gap-3 rounded-xl bg-neutral-800 px-4 py-2 text-sm" role="status">
