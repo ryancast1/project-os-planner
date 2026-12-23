@@ -24,8 +24,9 @@ export async function GET() {
         temperature_2m: hours.map(j => hourly.temperature_2m[j]),
       },
       daily: {
-        temperature_2m_min: [daily.temperature_2m_min[i]],
-        temperature_2m_max: [daily.temperature_2m_max[i]],
+        time: daily.time.slice(i, i + 7),
+        temperature_2m_min: daily.temperature_2m_min.slice(i, i + 7),
+        temperature_2m_max: daily.temperature_2m_max.slice(i, i + 7),
       },
       appleAttribution,
     });
