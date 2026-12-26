@@ -13,7 +13,7 @@ alter table public.alcohol_entries
   add column if not exists time_zone text;
 
 -- These overloads accept the phone's IANA timezone (e.g. Europe/Bucharest).
--- Existing shortcuts that omit p_time_zone keep their existing behavior.
+-- Shortcuts that omit p_time_zone use Eastern time.
 create or replace function public.log_trich_shortcut(
   p_token text,
   p_trich integer,
@@ -48,7 +48,7 @@ begin
   perform pg_advisory_xact_lock(hashtextextended(v_user::text, 0));
   v_now := clock_timestamp();
   v_local := v_now at time zone p_time_zone;
-  v_current_day := (v_local - interval '3 hours')::date;
+  v_current_day := (v_local - interval '4 hours')::date;
   v_day := v_current_day;
   if not p_preview then
     insert into public.trich_events(id, user_id, trich, occurred_on, submitted_at, local_date, local_time, time_zone)

@@ -40,7 +40,7 @@ candidates as (
 ),
 updated as (
   update public.trich_events e
-  set occurred_on = (c.new_local_time - interval '3 hours')::date,
+  set occurred_on = (c.new_local_time - interval '4 hours')::date,
       local_date = c.new_local_time::date,
       local_time = c.new_local_time::time,
       time_zone = c.zone

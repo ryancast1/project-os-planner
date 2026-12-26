@@ -10,7 +10,7 @@ create policy "Users can update their own trich events"
   on public.trich_events
   for update
   to authenticated
-  using (auth.uid() = user_id)
-  with check (auth.uid() = user_id);
+  using ((select auth.uid()) = user_id)
+  with check ((select auth.uid()) = user_id);
 
 grant update on table public.trich_events to authenticated;

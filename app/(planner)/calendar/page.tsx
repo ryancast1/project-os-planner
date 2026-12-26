@@ -6,6 +6,7 @@ import { supabase } from "../../../lib/supabaseClient";
 import { planEndDate, resizePlanEnd } from "@/lib/planSchedule";
 import DayScheduleView, { type DayScheduleItem } from "@/components/DayScheduleView";
 import { NotesButton, NotesModal } from "@/components/DayNotes";
+import DayActivity from "./DayActivity";
 
 type Plan = {
   id: string;
@@ -686,8 +687,8 @@ export default function CalendarPage() {
     const notes = dayNotes[iso] ?? "";
 
     return (
-      <div className="w-[min(560px,92vw)] max-h-[80dvh] overflow-y-auto rounded-3xl border border-neutral-700/60 bg-neutral-950/98 p-5 shadow-2xl backdrop-blur-xl">
-        <div className="flex items-start justify-between gap-4">
+      <div role="dialog" aria-label={fmtMonthDay(d)} aria-modal="true" className="flex w-[min(560px,92vw)] max-h-[80dvh] flex-col overflow-hidden rounded-3xl border border-neutral-700/60 bg-neutral-950/98 shadow-2xl backdrop-blur-xl">
+        <div className="flex shrink-0 items-start justify-between gap-4 px-5 pt-5 pb-4">
           <div className="flex items-end gap-2">
             <button
               type="button"
@@ -709,7 +710,7 @@ export default function CalendarPage() {
           </button>
         </div>
 
-        <div className="mt-5 space-y-4">
+        <DayActivity key={iso} date={iso}>
           {dayFocus.length > 0 ? (
             <div>
               <div className="mb-2 text-xs font-semibold uppercase tracking-wider text-neutral-400">Intentions</div>
@@ -787,14 +788,10 @@ export default function CalendarPage() {
           {notes ? (
             <div>
               <div className="mb-2 text-xs font-semibold uppercase tracking-wider text-neutral-400">Notes</div>
-              <div className="text-sm text-neutral-200 whitespace-pre-wrap max-h-[200px] overflow-y-auto">{notes}</div>
+              <div className="text-sm text-neutral-200 whitespace-pre-wrap">{notes}</div>
             </div>
           ) : null}
-
-          {!notes && dayFocus.length === 0 && dayPlans.length === 0 && dayTasks.length === 0 && dayContent.length === 0 ? (
-            <div className="text-sm text-neutral-400">Nothing scheduled.</div>
-          ) : null}
-        </div>
+        </DayActivity>
       </div>
     );
   }

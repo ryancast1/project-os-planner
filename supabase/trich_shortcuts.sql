@@ -24,6 +24,7 @@ as $$
 declare
   v_user uuid;
   v_now timestamptz;
+  v_current_day date;
   v_day date;
   v_count bigint;
 begin
@@ -45,7 +46,8 @@ begin
   -- Serialize shortcut taps for this account, then capture the current time.
   perform pg_advisory_xact_lock(hashtextextended(v_user::text, 0));
   v_now := clock_timestamp();
-  v_day := (v_now at time zone 'America/Los_Angeles')::date;
+  v_current_day := ((v_now at time zone 'America/New_York') - interval '4 hours')::date;
+  v_day := v_current_day;
 
   if not p_preview then
     insert into public.trich_events(id, user_id, trich, occurred_on, submitted_at)
@@ -63,7 +65,7 @@ begin
   select count(*) into v_count from public.trich_events e
   where e.user_id = v_user and e.trich = p_trich and e.occurred_on = v_day;
   return format('T%s: %s pulls%s', p_trich, v_count,
-    case when v_day = (v_now at time zone 'America/Los_Angeles')::date
+    case when v_day = v_current_day
       then ' today' else ' on ' || v_day::text end);
 end;
 $$;

@@ -3,7 +3,8 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
-import { localTrackingTime, TRICH_DAY_START_HOUR, trichLogFields } from "@/lib/localTrackingTime";
+import { localTrackingTime, trichLogFields } from "@/lib/localTrackingTime";
+import { useTrackingDay } from "@/lib/useTrackingDay";
 import { movePlanSchedule, planClockTime, planEndDate, planScheduleFields, resizePlanEnd } from "@/lib/planSchedule";
 import DayScheduleView, { type DayScheduleItem } from "@/components/DayScheduleView";
 import DayDetail from "../weather/DayDetail";
@@ -14,10 +15,6 @@ import { forecastDay, plannerDate, tripsOnDate } from "@/lib/weatherTrips";
 import { NotesButton, NotesModal } from "@/components/DayNotes";
 import TaskDivider from "@/components/TaskDivider";
 import { hasTaskDivider, setTaskDivider, taskNoteText } from "@/lib/taskNotes";
-
-function trichTrackingDate() {
-  return localTrackingTime(TRICH_DAY_START_HOUR).trackingDate;
-}
 
 type WindowKind = "workweek" | "weekend";
 
@@ -1903,6 +1900,8 @@ export default function PlannerPage() {
   const [trichTodayCounts, setTrichTodayCounts] = useState<{ t1: number; t2: number }>({ t1: 0, t2: 0 });
   const [trichFeedback, setTrichFeedback] = useState<{ label: string; count: number; token: number } | null>(null);
   const trichCountsRef = useRef(trichTodayCounts);
+  const { trackingDate: trackingToday } = useTrackingDay();
+  const trichCountsDay = useRef(trackingToday);
   const trichFeedbackTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const previousDayRangeStartRef = useRef<string | null>(null);
   const [projectGoals, setProjectGoals] = useState<ProjectGoal[]>([]);
@@ -2340,7 +2339,7 @@ function getWindowValue(which: DrawerWindow) {
     }
 
     const todayIso = toISODate(days[0]);
-    const trichTodayIso = trichTrackingDate();
+    const trichTodayIso = localTrackingTime().trackingDate;
     const start = toISODate(days[0]);
 
     // We normally show 7 days (today + next 6). But we ALSO want future-dated items that fall into
@@ -2614,6 +2613,7 @@ function getWindowValue(which: DrawerWindow) {
     setHabitDoneIds(doneSet);
     const gymDone = !workoutSessionsTodayRes.error && ((workoutSessionsTodayRes.data ?? []) as any[]).length > 0;
     setGymDoneToday(gymDone);
+    trichCountsDay.current = trichTodayIso;
     if (trichEventsTodayRes.error) {
       setTrichTodayCounts({ t1: 0, t2: 0 });
     } else {
@@ -2757,7 +2757,8 @@ setMovieItems(
     }
 
     const label = n === 1 ? "T1" : "T2";
-    const previousCounts = trichCountsRef.current;
+    const previousCounts = trichCountsDay.current === fields.occurred_on ? trichCountsRef.current : { t1: 0, t2: 0 };
+    trichCountsDay.current = fields.occurred_on;
     const nextCounts = {
       t1: n === 1 ? previousCounts.t1 + 1 : previousCounts.t1,
       t2: n === 2 ? previousCounts.t2 + 1 : previousCounts.t2,
@@ -3121,6 +3122,7 @@ setMovieItems(
   useEffect(() => {
     if (!authReady) return;
 
+    if (trichCountsDay.current !== trackingToday) void fetchAll();
     const refetchIfVisible = () => {
       if (document.visibilityState === "visible") {
         fetchAll();
@@ -3135,7 +3137,7 @@ setMovieItems(
       document.removeEventListener("visibilitychange", refetchIfVisible);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [authReady]);
+  }, [authReady, trackingToday]);
 
   const dayRangeStart = useMemo(() => toISODate(days[0]), [days]);
 

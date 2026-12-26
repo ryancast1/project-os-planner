@@ -5,7 +5,7 @@ declare
   owner_id uuid := '605f4c7b-4d2d-4f7d-b215-1461cf1a5779';
   test_key text := replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', '');
   request_id uuid;
-  day_key date := (clock_timestamp() at time zone 'America/Los_Angeles')::date;
+  day_key date := ((clock_timestamp() at time zone 'America/New_York') - interval '4 hours')::date;
   before_count bigint;
   after_count bigint;
   result_text text;

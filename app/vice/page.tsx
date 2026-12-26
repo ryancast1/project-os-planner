@@ -3,10 +3,10 @@
 import Link from "next/link";
 import { FormEvent, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/lib/supabaseClient";
-import { localTrackingTime, VICE_DAY_START_HOUR, viceLogFields } from "@/lib/localTrackingTime";
+import { TRACKING_DAY_START_HOUR, trackingDate, viceLogFields } from "@/lib/localTrackingTime";
+import { useTrackingDay } from "@/lib/useTrackingDay";
 
 const APP_TIME_ZONE = "America/New_York";
-const TRACKING_DAY_START_HOUR = VICE_DAY_START_HOUR;
 const PAGE_SIZE = 1000;
 const ML_PER_OUNCE = 29.5735;
 const PRESET_LABEL_PREFIX = "[preset] ";
@@ -46,32 +46,18 @@ function viceErrorMessage(error: unknown, fallback: string) {
   return fallback;
 }
 
-function previousISODate(iso: string) {
-  const date = new Date(`${iso}T12:00:00Z`);
-  date.setUTCDate(date.getUTCDate() - 1);
-  return date.toISOString().slice(0, 10);
-}
-
 function subtractISODays(iso: string, days: number) {
   const date = new Date(`${iso}T12:00:00Z`);
   date.setUTCDate(date.getUTCDate() - days);
   return date.toISOString().slice(0, 10);
 }
 
-function trackingDate(occurredOn: string, occurredAt: string) {
-  return Number(occurredAt.split(":")[0]) < TRACKING_DAY_START_HOUR ? previousISODate(occurredOn) : occurredOn;
-}
-
-function currentTrackingDate() {
-  return localTrackingTime(TRACKING_DAY_START_HOUR).trackingDate;
-}
-
-function chartDatesFor(datesWithData: string[]) {
-  if (datesWithData.length === 0) return [currentTrackingDate()];
+function chartDatesFor(datesWithData: string[], today: string) {
+  if (datesWithData.length === 0) return [today];
 
   const keys = [...datesWithData].sort();
   const first = keys[0];
-  const last = keys[keys.length - 1] > currentTrackingDate() ? keys[keys.length - 1] : currentTrackingDate();
+  const last = keys[keys.length - 1] > today ? keys[keys.length - 1] : today;
   const dates: string[] = [];
   const cursor = new Date(`${first}T12:00:00Z`);
   while (cursor.toISOString().slice(0, 10) <= last) {
@@ -516,8 +502,9 @@ export default function VicePage() {
     return [...byLabel].map(([name, entry]) => ({ name, entry }));
   }, [alcoholEntries]);
 
-  const weedDates = useMemo(() => chartDatesFor(weedHits.map((hit) => trackingDate(hit.occurred_on, hit.occurred_at))), [weedHits]);
-  const alcoholDates = useMemo(() => chartDatesFor(alcoholEntries.map((entry) => trackingDate(entry.occurred_on, entry.occurred_at))), [alcoholEntries]);
+  const { trackingDate: today } = useTrackingDay();
+  const weedDates = useMemo(() => chartDatesFor(weedHits.map((hit) => trackingDate(hit.occurred_on, hit.occurred_at)), today), [weedHits, today]);
+  const alcoholDates = useMemo(() => chartDatesFor(alcoholEntries.map((entry) => trackingDate(entry.occurred_on, entry.occurred_at)), today), [alcoholEntries, today]);
   const weedChart = useMemo(() => {
     const totals = new Map(weedDates.map((date) => [date, 0]));
     weedHits.forEach((hit) => {
@@ -538,10 +525,10 @@ export default function VicePage() {
   const dailyTotals = useMemo(() => {
     const drinksByDate = new Map(alcoholChart.map((day) => [day.date, day.value]));
     const hitsByDate = new Map(weedChart.map((day) => [day.date, day.value]));
-    return chartDatesFor([...drinksByDate.keys(), ...hitsByDate.keys()])
+    return chartDatesFor([...drinksByDate.keys(), ...hitsByDate.keys()], today)
       .reverse()
       .map((date) => ({ date, drinks: drinksByDate.get(date) ?? 0, hits: hitsByDate.get(date) ?? 0 }));
-  }, [alcoholChart, weedChart]);
+  }, [alcoholChart, weedChart, today]);
 
   const selectedAlcoholEntries = useMemo(() => alcoholEntries
     .filter((entry) => trackingDate(entry.occurred_on, entry.occurred_at) === selectedAlcoholDate)
@@ -553,7 +540,6 @@ export default function VicePage() {
     .sort((a, b) => a.occurred_on.localeCompare(b.occurred_on) || a.occurred_at.localeCompare(b.occurred_at)),
   [weedHits, selectedWeedDate]);
 
-  const today = currentTrackingDate();
   const todayWeedHits = weedHits.filter((hit) => trackingDate(hit.occurred_on, hit.occurred_at) === today).length;
   const todayStandardDrinks = alcoholEntries.reduce(
     (total, entry) => trackingDate(entry.occurred_on, entry.occurred_at) === today ? total + Number(entry.standard_drinks) : total,

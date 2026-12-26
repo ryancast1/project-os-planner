@@ -3,6 +3,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import clsx from "clsx";
 import { createClient } from "@supabase/supabase-js";
+import { findWeedHabitId, isBuiltInHabit, TRICH_START_ISO, WEED_AUTOMATION_START_ISO } from "@/lib/habits";
+import { trackingDate } from "@/lib/localTrackingTime";
+import { useTrackingDay } from "@/lib/useTrackingDay";
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
@@ -23,19 +26,6 @@ function clampLabel(s: string) {
   return v.slice(0, 3);
 }
 
-function isBuiltInHabit(h: Habit) {
-  const label = (h.short_label ?? "").trim().toUpperCase();
-  const name = (h.name ?? "").trim();
-  return (
-    label === "W" ||
-    label === "GYM" ||
-    label === "RUN" ||
-    /\bweed\b/i.test(name) ||
-    /\bgym\b/i.test(name) ||
-    /\brun(?:ning)?\b/i.test(name)
-  );
-}
-
 function toISODate(d: Date) {
   const y = d.getFullYear();
   const m = String(d.getMonth() + 1).padStart(2, "0");
@@ -47,21 +37,6 @@ function addDaysISO(iso: string, days: number) {
   const d = new Date(`${iso}T00:00:00`);
   d.setDate(d.getDate() + days);
   return toISODate(d);
-}
-
-function toFourAmDayISO(occurredOn: unknown, occurredAt?: unknown) {
-  if (typeof occurredOn !== "string") return null;
-  if (typeof occurredAt === "string") {
-    return occurredAt < "04:00:00" ? addDaysISO(occurredOn, -1) : occurredOn;
-  }
-
-  if (/^\d{4}-\d{2}-\d{2}$/.test(occurredOn)) return occurredOn;
-
-  const dt = new Date(occurredOn);
-  if (Number.isNaN(dt.getTime())) return null;
-
-  dt.setHours(dt.getHours() - 4);
-  return toISODate(dt);
 }
 
 function fmtMD(iso: string) {
@@ -105,6 +80,27 @@ function guessISODateFromRow(row: any): string | null {
   return null;
 }
 
+async function fetchHabitLogs(habitIds: string[], startIso: string, endIso: string) {
+  const logs: Array<{ habit_id: string; done_on: string }> = [];
+  const pageSize = 1000;
+  while (habitIds.length) {
+    const { data, error } = await supabase
+      .from("habit_logs")
+      .select("habit_id,done_on")
+      .in("habit_id", habitIds)
+      .gte("done_on", startIso)
+      .lte("done_on", endIso)
+      .order("done_on", { ascending: false })
+      .order("habit_id")
+      .range(logs.length, logs.length + pageSize - 1);
+
+    if (error) return { data: null, error };
+    logs.push(...data);
+    if (data.length < pageSize) break;
+  }
+  return { data: logs, error: null };
+}
+
 async function fetchAllTrichEventsInRange(userId: string, startIso: string, endIso: string) {
   const pageSize = 1000;
   let from = 0;
@@ -137,22 +133,24 @@ async function fetchAllTrichEventsInRange(userId: string, startIso: string, endI
 function Modal({
   open,
   onClose,
+  saving = false,
   title,
   children,
 }: {
   open: boolean;
   onClose: () => void;
+  saving?: boolean;
   title: string;
   children: React.ReactNode;
 }) {
   useEffect(() => {
-    if (!open) return;
+    if (!open || saving) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [open, onClose]);
+  }, [open, saving, onClose]);
 
   if (!open) return null;
 
@@ -160,19 +158,20 @@ function Modal({
     <div className="fixed inset-0 z-[80]">
       <div
         className="absolute inset-0 bg-black/70"
-        onClick={onClose}
+        onClick={saving ? undefined : onClose}
         aria-hidden="true"
       />
-      <div className="absolute inset-x-0 bottom-0 sm:inset-0 sm:flex sm:items-center sm:justify-center p-3">
-        <div className="w-full sm:max-w-lg rounded-2xl border border-neutral-800 bg-neutral-950 shadow-2xl">
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 sm:inset-0 sm:flex sm:items-center sm:justify-center p-3">
+        <div role="dialog" aria-modal="true" aria-label={title} className="pointer-events-auto w-full sm:max-w-lg rounded-2xl border border-neutral-800 bg-neutral-950 shadow-2xl">
           <div className="flex items-center justify-between px-4 py-3 border-b border-neutral-900">
             <div className="text-sm font-semibold text-neutral-100">{title}</div>
             <button
               type="button"
               onClick={onClose}
+              disabled={saving}
               className="rounded-lg px-2 py-1 text-sm font-semibold text-neutral-200 hover:bg-neutral-900 active:scale-[0.99]"
             >
-              Close
+              {saving ? "Saving…" : "Close"}
             </button>
           </div>
           <div className="px-4 py-4 pb-[calc(96px+env(safe-area-inset-bottom))] sm:pb-[calc(16px+env(safe-area-inset-bottom))]">
@@ -190,13 +189,15 @@ export default function HabitsPage() {
   const [err, setErr] = useState<string | null>(null);
 
   const START_ISO = "2026-01-01";
-  const WEED_AUTOMATION_START_ISO = "2026-08-07";
-  const todayIso = useMemo(() => toISODate(new Date()), []);
+  const { localDate: todayIso, trackingDate: trackingToday } = useTrackingDay();
 
   // Consistency grid
   const [gridErr, setGridErr] = useState<string | null>(null);
   const [gridLoading, setGridLoading] = useState(false);
   const [doneByDate, setDoneByDate] = useState<Record<string, Record<string, true>>>({});
+  const [logDate, setLogDate] = useState<string | null>(null);
+  const [savingIds, setSavingIds] = useState<Set<string>>(new Set());
+  const [logError, setLogError] = useState<string | null>(null);
   const [gymDoneByDate, setGymDoneByDate] = useState<Record<string, true>>({});
   const [runDoneByDate, setRunDoneByDate] = useState<Record<string, true>>({});
   const [weedHitByDate, setWeedHitByDate] = useState<Record<string, true>>({});
@@ -222,11 +223,7 @@ export default function HabitsPage() {
 
   const activeHabits = useMemo(() => habits.filter((h) => h.is_active), [habits]);
 
-  const weedHabitId = useMemo(() => {
-    const h = habits.find((x) => (x.short_label ?? "").toUpperCase() === "W") ??
-      habits.find((x) => /\bweed\b/i.test(x.name));
-    return h?.id ?? null;
-  }, [habits]);
+  const weedHabitId = useMemo(() => findWeedHabitId(habits), [habits]);
 
   const manualHabits = useMemo(() => (
     activeHabits.filter((h) => !isBuiltInHabit(h))
@@ -234,7 +231,7 @@ export default function HabitsPage() {
 
   const dateRows = useMemo(() => {
     const out: string[] = [];
-    const d = new Date();
+    const d = new Date(`${todayIso}T12:00:00`);
     while (true) {
       const iso = toISODate(d);
       out.push(iso);
@@ -244,7 +241,7 @@ export default function HabitsPage() {
     // Ensure we stop exactly at START_ISO (and not below due to timezone edge cases)
     while (out.length && out[out.length - 1] < START_ISO) out.pop();
     return out;
-  }, []);
+  }, [todayIso]);
   useEffect(() => {
     let alive = true;
 
@@ -261,14 +258,18 @@ export default function HabitsPage() {
       ]));
 
       // 1) habit_logs for all active habits
-      const logsRes = habitIds.length > 0
-        ? await supabase
-            .from("habit_logs")
-            .select("habit_id,done_on")
-            .in("habit_id", habitIds)
-            .gte("done_on", START_ISO)
-            .lte("done_on", todayIso)
-        : { data: [], error: null };
+      const logsRes = await fetchHabitLogs(habitIds, START_ISO, todayIso);
+      if (!alive) return;
+      if (logsRes.error) {
+        setGridErr(logsRes.error.message);
+      } else {
+        const nextDoneByDate: Record<string, Record<string, true>> = {};
+        for (const { done_on, habit_id } of logsRes.data) {
+          (nextDoneByDate[done_on] ??= {})[habit_id] = true;
+        }
+        setDoneByDate(nextDoneByDate);
+      }
+      setGridLoading(false);
 
       // 2) workout_sessions for GYM column (best-effort)
       // Now select only performed_on and filter by performed_on date.
@@ -317,11 +318,6 @@ export default function HabitsPage() {
 
       if (!alive) return;
 
-      if (logsRes.error) {
-        console.warn(logsRes.error);
-        setGridErr(logsRes.error.message);
-      }
-
       if (workoutsRes.error) {
         console.warn(workoutsRes.error);
         // don't fail the whole grid for this
@@ -347,15 +343,6 @@ export default function HabitsPage() {
         // don't fail the whole grid for this
       }
 
-      const nextDoneByDate: Record<string, Record<string, true>> = {};
-      for (const r of (logsRes.data ?? []) as any[]) {
-        const date = typeof r.done_on === "string" ? r.done_on : null;
-        const hid = r.habit_id as string | undefined;
-        if (!date || !hid) continue;
-        if (!nextDoneByDate[date]) nextDoneByDate[date] = {};
-        nextDoneByDate[date][hid] = true;
-      }
-
       const nextGymDone: Record<string, true> = {};
       if (!workoutsRes.error) {
         for (const r of (workoutsRes.data ?? []) as any[]) {
@@ -378,9 +365,9 @@ export default function HabitsPage() {
 
       const nextWeedHits: Record<string, true> = {};
       if (!weedHitsRes.error) {
-        for (const r of (weedHitsRes.data ?? []) as any[]) {
-          const iso = toFourAmDayISO(r.occurred_on, r.occurred_at);
-          if (!iso) continue;
+        for (const r of weedHitsRes.data ?? []) {
+          if (!r.occurred_on) continue;
+          const iso = r.occurred_at ? trackingDate(r.occurred_on, r.occurred_at) : r.occurred_on;
           if (iso < WEED_AUTOMATION_START_ISO || iso > todayIso) continue;
           nextWeedHits[iso] = true;
         }
@@ -388,9 +375,9 @@ export default function HabitsPage() {
 
       const nextAlcoholEntries: Record<string, true> = {};
       if (!alcoholEntriesRes.error) {
-        for (const r of (alcoholEntriesRes.data ?? []) as any[]) {
-          const iso = toFourAmDayISO(r.occurred_on, r.occurred_at);
-          if (!iso) continue;
+        for (const r of alcoholEntriesRes.data ?? []) {
+          if (!r.occurred_on) continue;
+          const iso = r.occurred_at ? trackingDate(r.occurred_on, r.occurred_at) : r.occurred_on;
           if (iso < WEED_AUTOMATION_START_ISO || iso > todayIso) continue;
           nextAlcoholEntries[iso] = true;
         }
@@ -419,16 +406,15 @@ export default function HabitsPage() {
       while (true) {
         const iso = toISODate(d);
         if (iso < START_ISO) break;
-        if (iso >= "2026-01-04" && iso <= todayIso && (t2CountByDate[iso] ?? 0) === 0) {
+        if (iso >= TRICH_START_ISO && iso <= todayIso && (t2CountByDate[iso] ?? 0) === 0) {
           nextT2Zero[iso] = true;
         }
-        if (iso >= "2026-01-04" && iso <= todayIso && (t1CountByDate[iso] ?? 0) === 0) {
+        if (iso >= TRICH_START_ISO && iso <= todayIso && (t1CountByDate[iso] ?? 0) === 0) {
           nextT1Zero[iso] = true;
         }
         d.setDate(d.getDate() - 1);
       }
 
-      setDoneByDate(nextDoneByDate);
       setGymDoneByDate(nextGymDone);
       setRunDoneByDate(nextRunDone);
       setWeedHitByDate(nextWeedHits);
@@ -437,7 +423,6 @@ export default function HabitsPage() {
       setAlcoholLookupReady(!alcoholEntriesRes.error);
       setT1ZeroByDate(nextT1Zero);
       setT2ZeroByDate(nextT2Zero);
-      setGridLoading(false);
     })();
 
     return () => {
@@ -480,6 +465,42 @@ export default function HabitsPage() {
     setEditName(h.name ?? "");
     setEditNotes(h.notes ?? "");
     setEditOpen(true);
+  }
+
+  async function toggleLog(date: string, habit: Habit) {
+    const id = habit.id;
+    if (savingIds.has(id) || gridLoading || gridErr || isBuiltInHabit(habit)) return;
+    const wasDone = !!doneByDate[date]?.[id];
+
+    function setChecked(checked: boolean) {
+      setDoneByDate((prev) => {
+        const row = { ...prev[date] };
+        if (checked) row[id] = true;
+        else delete row[id];
+        return { ...prev, [date]: row };
+      });
+    }
+
+    setLogError(null);
+    setSavingIds((prev) => new Set(prev).add(id));
+    setChecked(!wasDone);
+    try {
+      const { error } = wasDone
+        ? await supabase.from("habit_logs").delete().eq("habit_id", id).eq("done_on", date)
+        : await supabase.from("habit_logs").insert({ habit_id: id, done_on: date });
+      // A duplicate insert means the habit is already checked on another device.
+      if (error && (wasDone || error.code !== "23505")) throw error;
+    } catch (error) {
+      console.warn("habit toggle", error);
+      setChecked(wasDone);
+      setLogError(`Couldn't save ${habit.name}. Try again.`);
+    } finally {
+      setSavingIds((prev) => {
+        const next = new Set(prev);
+        next.delete(id);
+        return next;
+      });
+    }
   }
 
   async function addHabit() {
@@ -730,8 +751,8 @@ export default function HabitsPage() {
           ) : null}
 
           <div className="overflow-x-auto px-3 py-3">
-            <div className="flex justify-center">
-              <div className="min-w-max">
+            <div className="flex">
+              <div className="mx-auto min-w-max">
                 <div
                   className="grid gap-0"
                   style={{
@@ -761,18 +782,29 @@ export default function HabitsPage() {
                     // dateRows are rendered from today downward (descending). Week breaks should appear
                     // between Sunday and Monday, which in descending order means inserting a gap after Monday.
                     const isMonday = dt.getDay() === 1;
-                    const t1Zero = !!t1ZeroByDate[iso];
-                    const t2Zero = !!t2ZeroByDate[iso];
-                    const alcoholDone = alcoholLookupReady && iso >= WEED_AUTOMATION_START_ISO && !alcoholEntryByDate[iso];
-                    const weedDone = weedLookupReady && iso >= WEED_AUTOMATION_START_ISO
+                    const started = iso <= trackingToday;
+                    const t1Zero = started && !!t1ZeroByDate[iso];
+                    const t2Zero = started && !!t2ZeroByDate[iso];
+                    const alcoholDone = started && alcoholLookupReady && iso >= WEED_AUTOMATION_START_ISO && !alcoholEntryByDate[iso];
+                    const weedDone = started && (weedLookupReady && iso >= WEED_AUTOMATION_START_ISO
                       ? !weedHitByDate[iso]
-                      : !!(weedHabitId && doneByDate[iso]?.[weedHabitId]);
+                      : !!(weedHabitId && doneByDate[iso]?.[weedHabitId]));
 
                     return (
                       <div key={iso} className="contents">
-                        <div className="pt-[2px] text-[11px] font-semibold text-neutral-400">
+                        <button
+                          type="button"
+                          aria-label={`Edit habits for ${iso}`}
+                          aria-haspopup="dialog"
+                          disabled={loading || gridLoading || !!gridErr || !manualHabits.length}
+                          onClick={() => {
+                            setLogError(null);
+                            setLogDate(iso);
+                          }}
+                          className="h-7 text-left text-[11px] font-semibold text-neutral-400 enabled:cursor-pointer enabled:underline decoration-neutral-700 underline-offset-4 enabled:hover:text-neutral-100"
+                        >
                           {fmtMD(iso)}
-                        </div>
+                        </button>
 
                         {/* T1 column */}
                         <div
@@ -874,6 +906,43 @@ export default function HabitsPage() {
             </div>
           </div>
         </div>
+
+        {logDate && (
+          <Modal
+            open
+            title={new Date(`${logDate}T12:00:00`).toLocaleDateString("en-US", {
+              weekday: "short", month: "short", day: "numeric", year: "numeric",
+            })}
+            saving={savingIds.size > 0}
+            onClose={() => setLogDate(null)}
+          >
+            <div className="max-h-[50dvh] overflow-y-auto divide-y divide-neutral-800">
+              {manualHabits.map((habit) => {
+                const checked = !!doneByDate[logDate]?.[habit.id];
+                return (
+                  <label
+                    key={habit.id}
+                    className="flex min-h-12 cursor-pointer items-center gap-3 py-2 text-sm"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      disabled={savingIds.has(habit.id) || gridLoading || !!gridErr}
+                      onChange={() => toggleLog(logDate, habit)}
+                      className="size-5 shrink-0 cursor-pointer accent-emerald-300 disabled:opacity-60"
+                    />
+                    <span className={clsx("break-words min-w-0", checked ? "text-emerald-300" : "text-neutral-100")}>
+                      {habit.name}
+                    </span>
+                  </label>
+                );
+              })}
+            </div>
+            {(logError || gridErr) && (
+              <div role="alert" className="mt-2 text-sm text-red-300">{logError || gridErr}</div>
+            )}
+          </Modal>
+        )}
 
         {/* Edit modal */}
         <Modal

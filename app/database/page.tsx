@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState, useMemo, useRef } from "react";
 import { localDateTime, planClockTime, planScheduleFields } from "@/lib/planSchedule";
+import { TRACKING_DAY_START_HOUR, trichEditorFields, trichEditorValues } from "@/lib/localTrackingTime";
 import { supabase } from "@/lib/supabaseClient";
 
 // Column type definitions
@@ -255,7 +256,7 @@ const TABLE_CONFIG: Record<string, TableConfig> = {
     userScoped: true,
     defaultSort: { column: "occurred_on", desc: true },
     columns: [
-      { name: "occurred_on", type: "date" },
+      { name: "occurred_on", label: "tracking day", type: "date" },
       { name: "submitted_at", label: "time (ET)", type: "timestampTime" },
       { name: "trich", type: "number" },
     ],
@@ -374,62 +375,36 @@ function formatTimestampTime(val: string | null): string {
   });
 }
 
-function formatTimestampTimeInput(val: string | null): string {
-  if (!val) return "";
-  const date = new Date(val);
-  if (Number.isNaN(date.getTime())) return "";
-  return new Intl.DateTimeFormat("en-GB", {
-    timeZone: "America/New_York",
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-    hourCycle: "h23",
-  }).format(date);
+function trichDraft(row: DatabaseRow) {
+  const { date, time } = trichEditorValues(stringValue(row.occurred_on) ?? "", stringValue(row.submitted_at));
+  return { ...row, occurred_on: date, submitted_at: time };
 }
 
-function replaceTimestampTimeInEastern(val: string | null, nextTime: string): string | null {
-  const date = new Date(val ?? "");
-  if (Number.isNaN(date.getTime()) || !nextTime) return null;
-
-  const dateParts = new Intl.DateTimeFormat("en-US", {
-    timeZone: "America/New_York",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).formatToParts(date);
-  const part = (type: Intl.DateTimeFormatPartTypes) =>
-    Number(dateParts.find((item) => item.type === type)?.value ?? 0);
-  const [hour, minute, second = 0] = nextTime.split(":").map(Number);
-  const targetAsUTC = Date.UTC(part("year"), part("month") - 1, part("day"), hour, minute, second);
-  let guess = targetAsUTC;
-
-  // Convert the Eastern wall-clock value back to an absolute timestamp. The
-  // small iteration keeps this correct on both EST and EDT dates.
-  for (let attempt = 0; attempt < 3; attempt += 1) {
-    const renderedParts = new Intl.DateTimeFormat("en-US", {
-      timeZone: "America/New_York",
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-      hour: "2-digit",
-      minute: "2-digit",
-      second: "2-digit",
-      hourCycle: "h23",
-    }).formatToParts(new Date(guess));
-    const renderedPart = (type: Intl.DateTimeFormatPartTypes) =>
-      Number(renderedParts.find((item) => item.type === type)?.value ?? 0);
-    const renderedAsUTC = Date.UTC(
-      renderedPart("year"),
-      renderedPart("month") - 1,
-      renderedPart("day"),
-      renderedPart("hour"),
-      renderedPart("minute"),
-      renderedPart("second")
-    );
-    guess += targetAsUTC - renderedAsUTC;
+function collectTrichFields(form: DatabaseRow, original?: DatabaseRow) {
+  const date = stringValue(form.occurred_on) ?? "";
+  const time = stringValue(form.submitted_at) ?? "";
+  const stamp = stringValue(original?.submitted_at);
+  // Clearing the clock alone keeps the pull on its original tracking day.
+  if (original && !time && date === trichDraft(original).occurred_on) {
+    return trichEditorFields(String(original.occurred_on), "", null, null);
   }
+  return trichEditorFields(date, time, stringValue(original?.time_zone), stamp);
+}
 
-  return new Date(guess).toISOString();
+function TrichDayHint({ form, original }: { form: DatabaseRow; original?: DatabaseRow }) {
+  if (!form.occurred_on) return null;
+  let fields;
+  try {
+    fields = collectTrichFields(form, original);
+  } catch {
+    return null; // Validation errors are shown on save.
+  }
+  return (
+    <p className="text-xs text-white/60">
+      Counts toward {fields.occurred_on}.
+      {fields.time_zone && ` The day starts at ${TRACKING_DAY_START_HOUR} AM ${fields.time_zone === "America/New_York" ? "ET" : "in " + fields.time_zone}.`}
+    </p>
+  );
 }
 
 function truncate(val: string | null, max: number): string {
@@ -637,8 +612,10 @@ export default function DatabasePage() {
         .eq(config.primaryKey, id).select("*").maybeSingle();
       if (error) throw error;
       if (!data) throw new Error(noRowsChangedMessage("update", selectedTable));
-      if (selectedTable === "plans") {
-        for (const field of planScheduleColumns) {
+      if (selectedTable === "plans" || selectedTable === "trich_events") {
+        const fields = selectedTable === "plans" ? planScheduleColumns
+          : ["occurred_on", "submitted_at", "local_date", "local_time", "time_zone"];
+        for (const field of fields) {
           if (!(field in patch)) continue;
           const expected = patch[field];
           const actual = data[field];
@@ -647,7 +624,7 @@ export default function DatabasePage() {
               && Date.parse(expected) === Date.parse(actual));
           if (!matches) {
             reload();
-            throw new Error("Supabase returned different Plan dates or times. Review the row before retrying.");
+            throw new Error("Supabase returned different dates or times. Review the row before retrying.");
           }
         }
       }
@@ -995,9 +972,10 @@ function EditModal({
   error: string | null;
 }) {
   const isPlan = config === TABLE_CONFIG.plans;
+  const isTrich = config === TABLE_CONFIG.trich_events;
   const [form, setForm] = useState<DatabaseRow>(() => isPlan
     ? { ...row, starts_at: planClockTime(stringValue(row.starts_at)), ends_at: planClockTime(stringValue(row.ends_at)) }
-    : { ...row });
+    : isTrich ? trichDraft(row) : { ...row });
   const [validationError, setValidationError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
@@ -1012,6 +990,7 @@ function EditModal({
     for (const col of config.columns) {
       if (col.readonly) continue;
       if (isPlan && planScheduleColumns.includes(col.name)) continue;
+      if (isTrich && (col.name === "occurred_on" || col.name === "submitted_at")) continue;
       if (form[col.name] !== row[col.name]) {
         patch[col.name] = form[col.name] === "" && !col.keepEmptyString ? null : form[col.name];
       }
@@ -1026,6 +1005,17 @@ function EditModal({
       } catch (error) {
         setValidationError(errorMessage(error));
         return;
+      }
+    }
+    if (isTrich) {
+      const initial = trichDraft(row);
+      if (form.occurred_on !== initial.occurred_on || (form.submitted_at || "") !== initial.submitted_at) {
+        try {
+          Object.assign(patch, collectTrichFields(form, row));
+        } catch (error) {
+          setValidationError(errorMessage(error));
+          return;
+        }
       }
     }
     if (Object.keys(patch).length === 0) {
@@ -1050,12 +1040,13 @@ function EditModal({
           {config.columns.map((col) => (
             <FieldInput
               key={col.name}
-              col={col}
+              col={isTrich && col.name === "occurred_on" ? { ...col, label: form.submitted_at ? "Date (ET)" : "Tracking day" } : col}
               value={form[col.name]}
               relationOptions={relationOptions[col.name] ?? []}
               onChange={(val) => updateField(col.name, val)}
             />
           ))}
+          {isTrich && <TrichDayHint form={form} original={row} />}
         </fieldset>
 
         <MutationError message={validationError ?? error} />
@@ -1140,6 +1131,14 @@ function AddModal({
         return;
       }
     }
+    if (config === TABLE_CONFIG.trich_events) {
+      try {
+        Object.assign(row, collectTrichFields(form));
+      } catch (error) {
+        setValidationError(errorMessage(error));
+        return;
+      }
+    }
     onSave(row);
   }
 
@@ -1160,12 +1159,13 @@ function AddModal({
             .map((col) => (
               <FieldInput
                 key={col.name}
-                col={col}
+                col={config === TABLE_CONFIG.trich_events && col.name === "occurred_on" ? { ...col, label: form.submitted_at ? "Date (ET)" : "Tracking day" } : col}
                 value={form[col.name]}
                 relationOptions={relationOptions[col.name] ?? []}
                 onChange={(val) => updateField(col.name, val)}
               />
             ))}
+          {config === TABLE_CONFIG.trich_events && <TrichDayHint form={form} />}
         </fieldset>
 
         <MutationError message={validationError ?? error} />
@@ -1278,7 +1278,7 @@ function FieldInput({
     );
   }
 
-  if (col.type === "time" || col.type === "planTime") {
+  if (col.type === "time" || col.type === "planTime" || col.type === "timestampTime") {
     return (
       <div>
         <label className="block text-xs text-white/60 mb-1">{columnLabel(col)}</label>
@@ -1310,29 +1310,6 @@ function FieldInput({
             step="1"
             value={localDateTime(text)}
             onChange={(e) => onChange(e.target.value ? new Date(e.target.value).toISOString() : null)}
-            className={inputClass}
-          />
-        )}
-      </div>
-    );
-  }
-
-  if (col.type === "timestampTime") {
-    return (
-      <div>
-        <label className="block text-xs text-white/60 mb-1">
-          {columnLabel(col)} {col.readonly && <span className="text-white/40">(readonly)</span>}
-        </label>
-        {col.readonly ? (
-          <div className="h-10 rounded-xl border border-white/10 bg-white/5 px-3 flex items-center text-white/50 text-[16px]">
-            {formatTimestampTime(text)}
-          </div>
-        ) : (
-          <input
-            type="time"
-            step="1"
-            value={formatTimestampTimeInput(text)}
-            onChange={(e) => onChange(replaceTimestampTimeInEastern(text, e.target.value))}
             className={inputClass}
           />
         )}

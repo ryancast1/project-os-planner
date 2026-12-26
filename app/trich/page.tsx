@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/lib/supabaseClient";
-import { localTrackingTime, TRICH_DAY_START_HOUR, trichLogFields } from "@/lib/localTrackingTime";
+import { TRACKING_DAY_START_HOUR, trichLogFields } from "@/lib/localTrackingTime";
+import { useTrackingDay } from "@/lib/useTrackingDay";
 
 const EASTERN_TZ = "America/New_York";
 
@@ -12,12 +13,8 @@ type PullEvent = { occurred_on: string; trich: number; submitted_at: string | nu
 type IndexPoint = { date: string; index: number };
 
 const WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
-const TRACKING_HOURS = Array.from({ length: 24 }, (_, i) => (i + TRICH_DAY_START_HOUR) % 24);
+const TRACKING_HOURS = Array.from({ length: 24 }, (_, i) => (i + TRACKING_DAY_START_HOUR) % 24);
 const EASTERN_HOUR_FORMAT = new Intl.DateTimeFormat("en-US", { timeZone: EASTERN_TZ, hour: "numeric", hourCycle: "h23" });
-
-function currentTrackingDate() {
-  return localTrackingTime(TRICH_DAY_START_HOUR).trackingDate;
-}
 
 function isoToMDY(iso: string) {
   const [y, m, d] = iso.split("-");
@@ -27,16 +24,6 @@ function isoToMDY(iso: string) {
 function dateFromISO(iso: string) {
   // Noon UTC avoids DST edge weirdness while still mapping cleanly to the intended date label
   return new Date(`${iso}T12:00:00Z`);
-}
-
-function easternDayStart(iso: string) {
-  // At 3am, Eastern's offset is already past any daylight-saving transition.
-  const offset = new Intl.DateTimeFormat("en-US", {
-    timeZone: EASTERN_TZ,
-    timeZoneName: "shortOffset",
-  }).formatToParts(dateFromISO(iso)).find((part) => part.type === "timeZoneName")?.value;
-  const hours = Number(offset?.replace("GMT", ""));
-  return new Date(`${iso}T03:00:00${hours < 0 ? "-" : "+"}${String(Math.abs(hours)).padStart(2, "0")}:00`).toISOString();
 }
 
 function hourLabel(hour: number) {
@@ -143,7 +130,7 @@ export default function Home() {
   const [status, setStatus] = useState<"loading" | "idle" | "saving" | "error">("loading");
   const [err, setErr] = useState<string | null>(null);
 
-  const [today, setToday] = useState(() => currentTrackingDate());
+  const { trackingDate: today } = useTrackingDay();
 
   const [t1, setT1] = useState(0);
   const [t2, setT2] = useState(0);
@@ -164,15 +151,6 @@ export default function Home() {
   const t2RegrowthIndexData = useMemo(() => buildRegrowthIndexData(dailyRows, (row) => row.t2), [dailyRows]);
   const t1ReplacementLevel = useMemo(() => getReplacementLevel(t1RegrowthIndexData, t1), [t1RegrowthIndexData, t1]);
   const t2ReplacementLevel = useMemo(() => getReplacementLevel(t2RegrowthIndexData, t2), [t2RegrowthIndexData, t2]);
-
-  // Re-read the device timezone as well as the local day boundary.
-  useEffect(() => {
-    const id = window.setInterval(() => {
-      const t = currentTrackingDate();
-      setToday((prev) => (prev === t ? prev : t));
-    }, 30_000);
-    return () => window.clearInterval(id);
-  }, []);
 
   // Get user once
   useEffect(() => {
@@ -880,7 +858,7 @@ function HourlyPullsDialog({ date, userId, olderDay, newerDay, onNavigate, onClo
               {new Intl.DateTimeFormat("en-US", { weekday: "long", timeZone: EASTERN_TZ }).format(dateFromISO(date))}
               <span className="mt-1 block text-base font-normal text-white/60">{isoToMDY(date)}</span>
             </h2>
-            <p className="mt-1 text-sm text-white/50">Hourly pulls · 3am to 3am local time</p>
+            <p className="mt-1 text-sm text-white/50">Hourly pulls · {hourLabel(TRACKING_DAY_START_HOUR)} to {hourLabel(TRACKING_DAY_START_HOUR)} local time</p>
           </div>
           <button type="button" onClick={onClose} className="min-h-11 rounded-xl border border-white/15 px-3 text-sm hover:bg-white/10">Close</button>
         </div>
@@ -904,17 +882,15 @@ function HourlyPullsChart({ date, userId }: { date: string; userId: string }) {
     let cancelled = false;
     async function load() {
       try {
-        const nextDate = new Date(dateFromISO(date).getTime() + 86400000).toISOString().slice(0, 10);
-        const start = easternDayStart(date);
-        const end = easternDayStart(nextDate);
         const hourly = Array<number>(24).fill(0);
+        let untimed = false;
         const pageSize = 1000;
         for (let from = 0; ; from += pageSize) {
           const { data, error: queryError } = await supabase.from("trich_events")
-            .select("id, submitted_at, local_time, time_zone")
+            .select("id, submitted_at, local_time")
             .eq("user_id", userId)
             .in("trich", [1, 2])
-            .or(`and(time_zone.not.is.null,occurred_on.eq.${date}),and(time_zone.is.null,submitted_at.gte.${start},submitted_at.lt.${end})`)
+            .eq("occurred_on", date)
             .order("submitted_at", { ascending: true })
             .order("id", { ascending: true })
             .range(from, from + pageSize - 1);
@@ -922,28 +898,20 @@ function HourlyPullsChart({ date, userId }: { date: string; userId: string }) {
           if (cancelled) return;
           for (const event of data ?? []) {
             const hour = pullHour(event);
-            if (hour !== null) hourly[(hour + 24 - TRICH_DAY_START_HOUR) % 24] += 1;
+            if (hour === null) untimed = true;
+            else hourly[(hour + 24 - TRACKING_DAY_START_HOUR) % 24] += 1;
           }
           if ((data?.length ?? 0) < pageSize) break;
         }
-        if (!cancelled) setCounts(hourly);
+        if (!cancelled) {
+          setCounts(hourly);
+          setHasUntimedPulls(untimed);
+        }
       } catch (err) {
         if (!cancelled) setError(getErrorMessage(err, "Unable to load hourly pulls."));
       }
     }
     void load();
-
-    async function checkForUntimedPulls() {
-      const { data } = await supabase.from("trich_events")
-        .select("id")
-        .eq("user_id", userId)
-        .eq("occurred_on", date)
-        .in("trich", [1, 2])
-        .is("submitted_at", null)
-        .limit(1);
-      if (!cancelled) setHasUntimedPulls(Boolean(data?.length));
-    }
-    void checkForUntimedPulls();
 
     return () => { cancelled = true; };
   }, [date, userId]);
@@ -951,7 +919,7 @@ function HourlyPullsChart({ date, userId }: { date: string; userId: string }) {
   const max = Math.max(1, ...(counts ?? []));
   const total = counts?.reduce((sum, count) => sum + count, 0) ?? 0;
   const selected = activeHour ?? 0;
-  const startHour = (selected + 3) % 24;
+  const startHour = TRACKING_HOURS[selected];
 
   return (
     <>
@@ -975,14 +943,14 @@ function HourlyPullsChart({ date, userId }: { date: string; userId: string }) {
                 setActiveHour(Math.max(0, Math.min(23, Math.floor((event.clientX - rect.left) / rect.width * 24))));
               }}>
               {counts.map((count, index) => {
-                const hour = (index + 3) % 24;
-                return <button key={index} type="button" aria-label={`${hourLabel(hour)} to ${hourLabel((hour + 1) % 24)} Eastern: ${count} pulls`} onFocus={() => setActiveHour(index)} onClick={() => setActiveHour(index)} className="group relative h-full min-w-0 rounded-t-sm focus-visible:outline-2 focus-visible:outline-orange-200">
+                const hour = TRACKING_HOURS[index];
+                return <button key={index} type="button" aria-label={`${hourLabel(hour)} to ${hourLabel((hour + 1) % 24)} local time: ${count} pulls`} onFocus={() => setActiveHour(index)} onClick={() => setActiveHour(index)} className="group relative h-full min-w-0 rounded-t-sm focus-visible:outline-2 focus-visible:outline-orange-200">
                   <span className={`absolute inset-x-0 bottom-0 rounded-t-sm ${selected === index ? "bg-orange-300" : "bg-orange-500/80"}`} style={{ height: `${count / max * 100}%`, minHeight: count ? 2 : 0 }} />
                 </button>;
               })}
             </div>
             <div className="mt-2 grid grid-cols-8 text-[10px] text-white/45">
-              {Array.from({ length: 8 }, (_, i) => <span key={i}>{hourLabel((3 + i * 3) % 24)}</span>)}
+              {Array.from({ length: 8 }, (_, i) => <span key={i}>{hourLabel(TRACKING_HOURS[i * 3])}</span>)}
             </div>
           </div>
           {hasUntimedPulls && (
