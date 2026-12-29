@@ -144,7 +144,7 @@ export default function Group({
             draggable
             onPointerDownCapture={(e) => {
               control.current =
-                !!(e.target as Element).closest(".row-controls") ||
+                !!(e.target as Element).closest(".row-controls, .pin") ||
                 e.pointerType !== "mouse";
             }}
             onDragStart={(e) => {
@@ -195,11 +195,39 @@ export default function Group({
                 }
               }}
               onLostPointerCapture={clear}
-              onPointerCancel={clear}
+              onPointerCancel={(e) => {
+                // Native mouse drags cancel pointer events at dragstart.
+                // The card's dragend handles cleanup for those drags.
+                if (e.pointerType !== "mouse") clear();
+              }}
             >
               ⠿
             </button>
             <div className="app-title">
+              <button
+                className="pin"
+                aria-pressed={pinned}
+                aria-label={(pinned ? "Unpin " : "Pin ") + name}
+                title={pinned ? "Unpin" : "Pin"}
+                onClick={() => toggle(id, "pin", pinned)}
+              >
+                <svg
+                  aria-hidden="true"
+                  width="20"
+                  height="20"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path
+                    transform="rotate(40 12 12)"
+                    d="M7 3h10M8 3l1 7-3 3v2h12v-2l-3-3 1-7M12 15v7"
+                  />
+                </svg>
+              </button>
               <strong>{name}</strong>
             </div>
             <div className="row-controls">
@@ -210,14 +238,6 @@ export default function Group({
                 onClick={() => toggle(id, "mute", off)}
               >
                 {off ? "Unmute" : "Mute"}
-              </button>
-              <button
-                className="pin"
-                aria-pressed={pinned}
-                aria-label={(pinned ? "Unpin " : "Pin ") + name}
-                onClick={() => toggle(id, "pin", pinned)}
-              >
-                {pinned ? "Pinned" : "Pin"}
               </button>
               <Seconds
                 row={row}
