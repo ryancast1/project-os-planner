@@ -1,0 +1,502 @@
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import Image from "next/image";
+import {
+  type App,
+  createPlacement,
+  markets,
+  marketFeed,
+  validate,
+  type Command,
+  type Display,
+  type Placement,
+  type WindowET,
+} from "@/lib/tidbyt/rotation";
+import { renderPreview } from "./preview";
+
+type Actions = { send: (cmd: Command) => Promise<void>; close: () => void };
+
+export function Frame({
+  blob,
+  brightness = 100,
+}: {
+  blob: Blob;
+  brightness?: number;
+}) {
+  const [url, setUrl] = useState("");
+  useEffect(() => {
+    const reader = new FileReader();
+    reader.onload = () => setUrl(String(reader.result));
+    reader.readAsDataURL(blob);
+    return () => reader.abort();
+  }, [blob]);
+  return url ? (
+    <Image
+      unoptimized
+      width={64}
+      height={32}
+      className="preview"
+      alt="64 × 32 app preview"
+      src={url}
+      style={{ filter: "brightness(" + brightness + "%)" }}
+    />
+  ) : null;
+}
+
+function Modal({
+  title,
+  close,
+  children,
+}: {
+  title: string;
+  close: () => void;
+  children: ReactNode;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const dialog = ref.current!;
+    dialog.showModal();
+    return () => dialog.close();
+  }, []);
+  return (
+    <dialog aria-label={title} ref={ref} onCancel={close}>
+      <div className="dialog-heading">
+        <h2>{title}</h2>
+        <button type="button" aria-label="Close" onClick={close}>
+          ×
+        </button>
+      </div>
+      {children}
+    </dialog>
+  );
+}
+function Times({
+  value,
+  update,
+}: {
+  value: WindowET;
+  update: (v: WindowET) => void;
+}) {
+  return (
+    <div className="night-times">
+      {(["start", "end"] as const).map((k) => (
+        <label key={k}>
+          {k === "start" ? "Start" : "End"}
+          <input
+            type="time"
+            required
+            value={value[k]}
+            onChange={(e) => update({ ...value, [k]: e.target.value })}
+          />
+        </label>
+      ))}
+    </div>
+  );
+}
+export function DisplayEditor({
+  initial,
+  send,
+  close,
+}: Actions & { initial: Display }) {
+  const [display, setDisplay] = useState(initial);
+  const [status, setStatus] = useState("Changes save automatically.");
+  const [error, setError] = useState(false);
+  const version = useRef(0);
+  const writes = useRef(Promise.resolve());
+  function save(d: Display) {
+    setDisplay(d);
+    setError(false);
+    const id = ++version.current;
+    setStatus("Saving…");
+    writes.current = writes.current
+      .then(() => send({ type: "display", display: d }))
+      .then(
+        () => {
+          if (id === version.current) setStatus("Saved to Project OS.");
+        },
+        (e) => {
+          if (id === version.current) {
+            setStatus(e.message);
+            setError(true);
+          }
+        },
+      );
+  }
+  return (
+    <Modal title="Display" close={close}>
+      <form
+        id="display-form"
+        onSubmit={(e) => {
+          e.preventDefault();
+          save(display);
+        }}
+      >
+        <label>
+          <span className="level">
+            Brightness <output>{display.brightness}%</output>
+          </span>
+          <input
+            type="range"
+            id="brightness"
+            min="1"
+            max="100"
+            value={display.brightness}
+            onChange={(e) =>
+              setDisplay({ ...display, brightness: e.target.valueAsNumber })
+            }
+            onPointerUp={(e) =>
+              save({ ...display, brightness: e.currentTarget.valueAsNumber })
+            }
+            onKeyUp={() => save(display)}
+          />
+        </label>
+        <label>
+          Night mode
+          <select
+            value={display.night}
+            onChange={(e) =>
+              save({ ...display, night: e.target.value as Display["night"] })
+            }
+          >
+            <option value="disabled">No schedule</option>
+            <option value="blank">Screen off</option>
+          </select>
+        </label>
+        {display.night === "blank" && (
+          <Times value={display} update={(t) => save({ ...display, ...t })} />
+        )}
+        <p className="hint">Schedules use New York time.</p>
+        <p role="status" className={error ? "error" : "hint"}>
+          {status}
+        </p>
+        {error && <button>Retry</button>}
+      </form>
+    </Modal>
+  );
+}
+
+export function Editor({
+  initial,
+  catalog,
+  send,
+  close,
+}: Actions & { initial?: Placement; catalog: App[] }) {
+  const [row, setRow] = useState(
+    () =>
+      initial ??
+      createPlacement(catalog.find((app) => app.id === "stocks") ?? catalog[0]),
+  );
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [frame, setFrame] = useState<Blob>();
+  const request = useRef<AbortController | null>(null);
+  useEffect(() => () => request.current?.abort(), []);
+  const s = row.settings;
+  const definition = catalog.find((app) => app.id === row.app)!;
+  function update(change: Partial<Placement>) {
+    request.current?.abort();
+    setFrame(undefined);
+    setMessage("");
+    setError(false);
+    setRow({ ...row, ...change });
+  }
+  function stock(market: string, symbol: string) {
+    update({
+      settings: { market, symbol },
+      name: market === "symbol" ? symbol || "Stock" : markets[market],
+    });
+  }
+  async function act(
+    kind: "preview" | "save" | "copy" | "remove" | "mute" | "pin",
+    minutes = 0,
+  ) {
+    request.current?.abort();
+    setError(false);
+    setMessage("");
+    const controller = new AbortController();
+    request.current = controller;
+    try {
+      if (kind === "preview" || kind === "save" || kind === "copy")
+        validate(row, definition);
+      if (kind === "preview") {
+        setMessage("Rendering…");
+        const { image, rainAt, marketAt, dataAt, timer } = await renderPreview(
+          row,
+          controller.signal,
+          definition.version,
+        );
+        if (!controller.signal.aborted) {
+          setFrame(image);
+          const waiting = "Waiting for fresh data. Preview again shortly.";
+          const renderer = definition.renderer;
+          if (renderer === "dashboard")
+            setMessage(
+              dataAt
+                ? "Private · Station " + new Date(dataAt).toLocaleString()
+                : waiting,
+            );
+          else if (timer)
+            setMessage(
+              timer === "ready"
+                ? "Private · Live timer"
+                : "No timed entries yet",
+            );
+          else if (marketFeed(renderer, s))
+            setMessage(
+              marketAt
+                ? "Quote · " + new Date(marketAt).toLocaleString()
+                : waiting,
+            );
+          else if (renderer === "nfl" || renderer === "nfl-probability")
+            setMessage("NFL · ESPN");
+          else if (renderer === "pixels") setMessage("64 × 32 WebP");
+          else if (renderer === "rain" && s.sample === "Live")
+            setMessage(
+              rainAt
+                ? "Live gauge · " + new Date(rainAt).toLocaleTimeString()
+                : waiting,
+            );
+          else if (renderer === "rain" || renderer === "stocks")
+            setMessage("Sample data · 64 × 32 WebP");
+          else
+            setMessage(
+              dataAt ? "As of " + new Date(dataAt).toLocaleString() : waiting,
+            );
+        }
+        return;
+      }
+      setBusy(true);
+      if (kind === "remove") await send({ type: kind, id: row.id });
+      else if (kind === "pin" || kind === "mute")
+        await send({
+          type: kind,
+          id: row.id,
+          until: Date.now() + minutes * 60000,
+        });
+      else if (kind === "copy")
+        await send({
+          type: "save",
+          copyFrom: row.id,
+          row: {
+            ...row,
+            id: crypto.randomUUID(),
+            name: row.name.slice(0, 75) + " copy",
+          },
+        });
+      else await send({ type: "save", row });
+      close();
+    } catch (e) {
+      if (!controller.signal.aborted) {
+        setError(true);
+        setMessage((e as Error).message);
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+  const [minutes, setMinutes] = useState(60);
+  return (
+    <Modal title={initial ? "Edit app" : "Add an app"} close={close}>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          void act("save");
+        }}
+      >
+        <fieldset disabled={busy}>
+          <label>
+            App
+            <select
+              value={row.app}
+              disabled={!!initial}
+              onChange={(e) =>
+                update({
+                  ...createPlacement(
+                    catalog.find((app) => app.id === e.target.value)!,
+                  ),
+                  seconds: row.seconds,
+                  window: row.window,
+                })
+              }
+            >
+              {catalog.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Name
+            <input
+              required
+              maxLength={80}
+              value={row.name}
+              onChange={(e) => update({ name: e.target.value })}
+            />
+          </label>
+          <label>
+            Seconds per screen
+            <input
+              required
+              type="number"
+              inputMode="numeric"
+              min="5"
+              step="5"
+              value={row.seconds || ""}
+              onChange={(e) => update({ seconds: Number(e.target.value) })}
+            />
+          </label>
+          {definition.renderer === "stocks" && (
+            <>
+              <label>
+                Show
+                <select
+                  value={s.market}
+                  onChange={(e) => stock(e.target.value, "")}
+                >
+                  {Object.entries(markets).map(([k, v]) => (
+                    <option value={k} key={k}>
+                      {v}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {s.market === "symbol" && (
+                <label>
+                  Symbol
+                  <input
+                    required
+                    maxLength={12}
+                    value={s.symbol}
+                    onChange={(e) =>
+                      stock("symbol", e.target.value.trim().toUpperCase())
+                    }
+                  />
+                </label>
+              )}
+            </>
+          )}
+          {definition.renderer === "rain" && (
+            <>
+              <label>
+                Rain source
+                <select
+                  value={s.sample}
+                  onChange={(e) =>
+                    update({ settings: { ...s, sample: e.target.value } })
+                  }
+                >
+                  <option value="Live">Live gauge</option>
+                  <option value="Wet">Sample · Wet</option>
+                  <option value="Dry">Sample · Dry</option>
+                </select>
+              </label>
+              <label>
+                Accent
+                <input
+                  type="color"
+                  value={s.accent}
+                  onChange={(e) =>
+                    update({ settings: { ...s, accent: e.target.value } })
+                  }
+                />
+              </label>
+            </>
+          )}
+          <details className="settings">
+            <summary>Schedule and availability</summary>
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={row.enabled}
+                onChange={(e) => update({ enabled: e.target.checked })}
+              />
+              Enabled
+            </label>
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={!!row.window}
+                onChange={(e) =>
+                  update({
+                    window: e.target.checked
+                      ? { start: "07:00", end: "22:00" }
+                      : undefined,
+                  })
+                }
+              />
+              Limit hours (Eastern)
+            </label>
+            {row.window && (
+              <Times
+                value={row.window}
+                update={(window) => update({ window })}
+              />
+            )}
+            <p className="hint">
+              Pins ignore these hours. Disabled or muted apps stay out of
+              rotation.
+            </p>
+          </details>
+          {initial && (
+            <details className="settings">
+              <summary>Timed pin or mute</summary>
+              <p className="hint">
+                Applies immediately to the saved app. Unsaved edits will close.
+              </p>
+              <label>
+                Minutes
+                <input
+                  type="number"
+                  min={1}
+                  step={1}
+                  value={minutes || ""}
+                  onChange={(e) => setMinutes(Number(e.target.value))}
+                />
+              </label>
+              <div className="dialog-actions">
+                {(["pin", "mute"] as const).map((k) => (
+                  <button
+                    key={k}
+                    type="button"
+                    disabled={!Number.isSafeInteger(minutes) || minutes < 1}
+                    onClick={() => act(k, minutes)}
+                  >
+                    {k === "pin" ? "Pin" : "Mute"} for {minutes} min
+                  </button>
+                ))}
+              </div>
+            </details>
+          )}
+          {frame && <Frame blob={frame} />}
+          <p id="form-message" className={error ? "error" : ""} role="status">
+            {message}
+          </p>
+          <div className="dialog-actions">
+            <button type="button" onClick={() => act("preview")}>
+              Preview
+            </button>
+            {initial && (
+              <>
+                <button type="button" onClick={() => act("copy")}>
+                  Duplicate
+                </button>
+                <button
+                  className="danger"
+                  type="button"
+                  onClick={() => act("remove")}
+                >
+                  Remove
+                </button>
+              </>
+            )}
+            <button className="primary" type="submit">
+              Save app
+            </button>
+          </div>
+        </fieldset>
+      </form>
+    </Modal>
+  );
+}

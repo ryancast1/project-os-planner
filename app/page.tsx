@@ -15,6 +15,7 @@ export default function HomePage() {
     { href: "/sick", title: "Sick Log", icon: "/icons/sick.png" },
     { href: "/cc", title: "CC", icon: "/icons/cc.png" },
     { href: "/database", title: "Database", icon: "/icons/database.png" },
+    { href: "/tidbyt", title: "Tidbyt", icon: "/icons/tidbyt.svg" },
     { href: "/home", title: "Home", icon: "/icons/home.svg" },
   ];
 

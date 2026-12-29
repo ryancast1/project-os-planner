@@ -1,0 +1,154 @@
+export type WindowET = { start: string; end: string };
+export type Display = WindowET & {
+  brightness: number;
+  night: "disabled" | "blank";
+};
+export type Placement = {
+  id: string;
+  app: string;
+  name: string;
+  seconds: number;
+  enabled: boolean;
+  window?: WindowET;
+  settings: Record<string, string>;
+};
+export type Override = { id: string; until: number | null };
+export type Rotation = {
+  rainAt?: number | null;
+  marketAt?: Partial<Record<"bitcoin" | "sp500", number>> | null;
+  revision: number;
+  catalog: App[];
+  eligible: string[];
+  reasons: Record<string, string>;
+  expiry: number | null;
+  playback: Partial<
+    Record<
+      "simulation" | "screen",
+      {
+        id: string | null;
+        at: number | null;
+        errors: number;
+        lastError: number | null;
+        frames: number;
+        bytes: number;
+        revision: number | null;
+      }
+    >
+  >;
+  rows: Placement[];
+  pins: Override[];
+  mutes: Override[];
+  display: Display;
+};
+export type Command =
+  | { type: "save"; row: Placement; copyFrom?: string }
+  | { type: "remove"; id: string }
+  | { type: "pin" | "mute"; id: string; until: number | null | false }
+  | { type: "duration"; seconds: Record<string, number> }
+  | { type: "move"; id: string; to: number; pinned: boolean }
+  | { type: "display"; display: Display }
+  | { type: "normal" };
+
+export const markets: Record<string, string> = {
+  dow: "Dow",
+  sp500: "S&P 500",
+  nasdaq: "Nasdaq",
+  symbol: "Stock symbol",
+};
+export const tidbytDevice = "nyc-test";
+export type Definition = {
+  name: string;
+  renderer:
+    | "rain"
+    | "stocks"
+    | "bitcoin"
+    | "pixels"
+    | "treasury"
+    | "weather"
+    | "forecast"
+    | "elapsed"
+    | "trich"
+    | "indoor"
+    | "inout"
+    | "barometer"
+    | "dashboard"
+    | "nfl"
+    | "nfl-probability";
+  defaults: Record<string, string>;
+  privacy: "private";
+  delayMs?: number;
+  palette?: Record<string, string>;
+  frames?: string[][];
+};
+export type App = Definition & { id: string; version: number };
+export function marketFeed(renderer: string, settings: Record<string, string>) {
+  if (renderer === "bitcoin") return "bitcoin";
+  if (renderer === "stocks" && settings?.market === "sp500") return "sp500";
+  return null;
+}
+export function createPlacement(def: App): Placement {
+  return {
+    id: crypto.randomUUID(),
+    app: def.id,
+    name: def.id === "stocks" ? "S&P 500" : def.name,
+    settings: { ...def.defaults },
+    seconds: 15,
+    enabled: true,
+  };
+}
+function checkWindow({ start, end }: WindowET) {
+  if (
+    ![start, end].every((t) => /^([01]\d|2[0-3]):[0-5]\d$/.test(t)) ||
+    start === end
+  )
+    throw Error("Choose different start and end times.");
+}
+export function validateDuration(seconds: number) {
+  if (
+    !Number.isSafeInteger(seconds) ||
+    seconds < 5 ||
+    seconds > 86400 ||
+    seconds % 5
+  )
+    throw Error("Choose 5 to 86,400 seconds in five-second steps.");
+}
+export function validate(row: Placement, def: Definition) {
+  if (
+    !row ||
+    typeof row.name !== "string" ||
+    !row.name.trim() ||
+    row.name.length > 80
+  )
+    throw Error("Give this app a name up to 80 characters.");
+  if (
+    !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(row.id) ||
+    typeof row.enabled !== "boolean"
+  )
+    throw Error("Invalid app instance.");
+  validateDuration(row.seconds);
+  if (row.window) checkWindow(row.window);
+  const s = row.settings;
+  if (
+    !def ||
+    !s ||
+    Array.isArray(s) ||
+    typeof s !== "object" ||
+    Object.keys(s).length !== Object.keys(def.defaults).length ||
+    !Object.keys(def.defaults).every((k) => typeof s[k] === "string")
+  )
+    throw Error("Invalid app settings.");
+  if (
+    def.renderer === "rain" &&
+    (!["Live", "Wet", "Dry"].includes(s.sample) ||
+      !/^#[0-9a-f]{6}$/i.test(s.accent))
+  )
+    throw Error("Invalid rain settings.");
+  if (
+    def.renderer === "stocks" &&
+    (!Object.hasOwn(markets, s.market) ||
+      (s.market === "symbol"
+        ? !/^[A-Z][A-Z0-9.-]{0,11}$/.test(s.symbol)
+        : s.symbol !== ""))
+  )
+    throw Error("Check the market and symbol.");
+}

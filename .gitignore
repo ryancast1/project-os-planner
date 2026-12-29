@@ -39,3 +39,8 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Private device handoff, local captures and recovery materials
+/docs/tidbyt/
+/Tidbyt-stock-*/
+/tidbyt-*.bin
