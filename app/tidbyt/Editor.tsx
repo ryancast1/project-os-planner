@@ -391,9 +391,11 @@ export function Editor({
           )}
           {definition.renderer === "subway" && (
             <p className="hint">
-              72 St &amp; Second Ave · ↑ Uptown · ↓ Downtown
+              72 St &amp; Second Ave · Downtown first, then Uptown for equal
+              time
               <br />
-              &lt;1 means under a minute. A dash means no prediction.
+              Next two trains each way, 8 minutes or more away. A dash means no
+              matching arrival.
             </p>
           )}
           {definition.renderer === "radar" && (

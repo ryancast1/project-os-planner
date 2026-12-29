@@ -1,7 +1,7 @@
 import { unstable_cache } from "next/cache";
 import { createRadar, download } from "@/lib/tidbyt/radar/history.mjs";
 import { createSubway } from "@/lib/tidbyt/subway/arrivals.mjs";
-import { subwayFrame } from "@/lib/tidbyt/subway/board.mjs";
+import { subwayFrames } from "@/lib/tidbyt/subway/board.mjs";
 import { football } from "@/lib/tidbyt/nfl/playback.mjs";
 import { createClient } from "@supabase/supabase-js";
 import {
@@ -45,8 +45,14 @@ export async function render(
   if (!row) return encodeFrames([new Uint8Array(6144)]);
   if (!definition) throw Error("Unknown app.");
   validate(row, definition);
-  if (definition.renderer === "subway")
-    return encodeFrames([subwayFrame(await subway())]);
+  if (definition.renderer === "subway") {
+    // Keep long turns within the encoder's 65,535 ms per-frame limit.
+    const half = row.seconds / (2 * Math.ceil(row.seconds / 130));
+    return encodeFrames(
+      subwayFrames(await subway(half)),
+      Math.round(half * 1000),
+    );
+  }
   if (definition.renderer === "radar")
     return radar({
       zoom: row.settings.zoom,
