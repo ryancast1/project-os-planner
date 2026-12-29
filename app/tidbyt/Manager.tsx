@@ -118,7 +118,6 @@ function RotationManager({ owner }: { owner: string }) {
   }>();
 
   const [simulate, setSimulate] = useState(false);
-  const [grouped, setGrouped] = useState(true);
   const displayRevision = useRef(0);
   useEffect(() => {
     const hide = () => {
@@ -252,22 +251,11 @@ function RotationManager({ owner }: { owner: string }) {
         {notice.text}
       </p>
       <section className="toolbar">
-        <div className="app-views" role="group" aria-label="App view">
-          <button aria-pressed={grouped} onClick={() => setGrouped(true)}>
-            Categories
-          </button>
-          <button aria-pressed={!grouped} onClick={() => setGrouped(false)}>
-            Rotation
-          </button>
-        </div>
+        <span>{state.rows.length} apps</span>
         <button onClick={() => open("app")}>Add app</button>
       </section>
-      {!state.rows.length && !grouped && (
-        <p className="empty">No apps. Add one to get started.</p>
-      )}
       <AppGroups
         rows={state.rows}
-        grouped={grouped}
         pins={pins.map((p) => p.id)}
         mutedCategories={mutedCategories}
         layout={state.categoryLayout}
@@ -284,12 +272,10 @@ function RotationManager({ owner }: { owner: string }) {
           commit({ type, id, until: active ? false : null })
         }
         edit={(r) => open("app", r)}
-        move={(id, to, pinned) => commit({ type: "move", id, to, pinned })}
       />
       <p className="hint">
-        {grouped
-          ? "Drag into a group or drop between groups to keep an app separate. Group mutes preserve individual mutes and pins."
-          : "Drag within a section to reorder. Eligible pins play exclusively and ignore app hours."}
+        Drag apps to set playback order. Drop between groups to keep an app
+        separate. Eligible pins play exclusively in list order.
       </p>
       <p className="hint">
         {!!(pins.length || mutes.length || mutedCategories.length) && (

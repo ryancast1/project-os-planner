@@ -63,9 +63,35 @@ begin
   s:=public.tidbyt_manage('nyc-test',before_rev+13,jsonb_build_object('type','save','row',s#>'{rows,0}'));
   assert s#>>'{categoryLayout,0}'=a;
   s:=public.tidbyt_manage('nyc-test',before_rev+14,jsonb_build_object('type','categorize','id',a,'category','Weather'));
-  assert s->'eligible'=jsonb_build_array(b,c);
+  assert s->'eligible'=jsonb_build_array(c,b);
   assert s->'categoryLayout'=jsonb_build_array('Weather','Markets','Personal','Fun',b);
   s:=public.tidbyt_manage('nyc-test',before_rev+15,jsonb_build_object('type','remove','id',b));
   assert s->'categoryLayout'='["Weather","Markets","Personal","Fun"]';
+end $$;
+rollback;
+
+-- The same order should drive normal playback and any subset selected by pins.
+begin;
+do $$
+declare
+  s jsonb:=tidbyt_private.command('nyc-test');
+  rev int:=(s->>'revision')::int;
+  a text:=s#>>'{rows,0,id}'; b text:=s#>>'{rows,1,id}'; c text:=s#>>'{rows,2,id}';
+begin
+  s:=tidbyt_private.command('nyc-test',rev,jsonb_build_object('type','categorize','id',c,'category','Markets','to',0));
+  assert s->'eligible'=jsonb_build_array(a,c,b);
+  s:=tidbyt_private.command('nyc-test',rev+1,jsonb_build_object('type','pin','id',b,'until',null));
+  s:=tidbyt_private.command('nyc-test',rev+2,jsonb_build_object('type','pin','id',c,'until',null));
+  assert s->'eligible'=jsonb_build_array(c,b);
+  s:=tidbyt_private.command('nyc-test',rev+3,jsonb_build_object('type','categorize','id',c,'category','Markets','to',1));
+  assert s->'eligible'=jsonb_build_array(b,c);
+  s:=tidbyt_private.command('nyc-test',rev+4,'{"type":"normal"}');
+  s:=tidbyt_private.command('nyc-test',rev+5,jsonb_build_object('type','categorize','id',a,'category','Markets','to',1));
+  assert s->'eligible'=jsonb_build_array(b,a,c);
+  s:=tidbyt_private.command('nyc-test',rev+6,jsonb_build_object('type','categorize','id',b,'category','None','to',4));
+  s:=tidbyt_private.command('nyc-test',rev+7,jsonb_build_object('type','categorize','id',a,'category','None','to',5));
+  assert s->'eligible'=jsonb_build_array(c,b,a);
+  s:=tidbyt_private.command('nyc-test',rev+8,jsonb_build_object('type','categorize','id',a,'category','None','to',4));
+  assert s->'eligible'=jsonb_build_array(c,a,b);
 end $$;
 rollback;

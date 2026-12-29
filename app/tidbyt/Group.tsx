@@ -8,13 +8,11 @@ import {
 
 type Props = {
   rows: Placement[];
-  grouped: boolean;
   layout: string[];
   pins: string[];
   muted: Set<string>;
   mutedCategories: Category[];
   pending: Record<string, number>;
-  move: (id: string, to: number, pinned: boolean) => void;
   assign: (row: Placement, category: Assignment, to?: number) => void;
   muteCategory: (category: Category, muted: boolean) => void;
   toggle: (id: string, kind: "pin" | "mute", active: boolean) => void;
@@ -80,13 +78,11 @@ type Section = { title: string; category?: Category; rows: Placement[] };
 
 export default function AppGroups({
   rows: all,
-  grouped,
   layout,
   pins,
   muted,
   mutedCategories,
   pending,
-  move,
   assign,
   muteCategory,
   toggle,
@@ -99,24 +95,16 @@ export default function AppGroups({
   const scroll = useRef(0);
   const [collapsed, setCollapsed] = useState<Category[]>([]);
   useEffect(() => () => cancelAnimationFrame(scroll.current), []);
-  const sections: Section[] = grouped
-    ? layout.map((title) => {
-        const category = categories.find((c) => c === title);
-        return {
-          title,
-          category,
-          rows: all.filter((r) =>
-            category ? r.category === category : r.id === title,
-          ),
-        };
-      })
-    : [
-        {
-          title: "Pinned",
-          rows: pins.map((id) => all.find((r) => r.id === id)!),
-        },
-        { title: "Apps", rows: all.filter((r) => !pins.includes(r.id)) },
-      ];
+  const sections: Section[] = layout.map((title) => {
+    const category = categories.find((c) => c === title);
+    return {
+      title,
+      category,
+      rows: all.filter((r) =>
+        category ? r.category === category : r.id === title,
+      ),
+    };
+  });
 
   function clear() {
     cancelAnimationFrame(scroll.current);
@@ -139,51 +127,57 @@ export default function AppGroups({
     root.current?.classList.add("reordering");
   }
 
-  // Category drops only change membership. Rotation drops stay in their original list.
   function indicate(x: number, y: number) {
     if (!root.current || !drag.current) return;
     const { origin, row } = drag.current;
-    if (grouped) {
-      root.current
-        .querySelector(".drop-category")
-        ?.classList.remove("drop-category");
-      const section = document
-        .elementFromPoint(x, y)
-        ?.closest<HTMLElement>(
-          "[data-category], [data-slot], [data-standalone]",
-        );
-      if (!section || section === origin || !root.current.contains(section))
-        return;
-      if (section.dataset.category === undefined) {
-        let slot = Number(section.dataset.slot);
-        if (section.dataset.standalone !== undefined) {
-          const box = section.getBoundingClientRect();
-          slot =
-            Number(section.dataset.standalone) +
-            Number(y >= box.top + box.height / 2);
-        }
-        const old = layout.indexOf(row.id);
-        if (old >= 0 && (slot === old || slot === old + 1)) return;
-        root.current
-          .querySelector('[data-slot="' + slot + '"]')
-          ?.classList.add("drop-category");
-        return { to: old >= 0 && old < slot ? slot - 1 : slot };
+    root.current
+      .querySelectorAll(".drop-category,.drop-before,.drop-after")
+      .forEach((el) =>
+        el.classList.remove("drop-category", "drop-before", "drop-after"),
+      );
+    const section = document
+      .elementFromPoint(x, y)
+      ?.closest<HTMLElement>("[data-category],[data-slot],[data-standalone]");
+    if (!section || !root.current.contains(section)) return;
+    const category = section.dataset.category as Category | undefined;
+    if (!category) {
+      let slot = Number(section.dataset.slot);
+      if (section.dataset.standalone !== undefined) {
+        const box = section.getBoundingClientRect();
+        slot =
+          Number(section.dataset.standalone) +
+          Number(y >= box.top + box.height / 2);
       }
-      section.classList.add("drop-category");
-      return section.dataset.category as Category;
+      const old = layout.indexOf(row.id);
+      if (old >= 0 && (slot === old || slot === old + 1)) return;
+      root.current
+        .querySelector('[data-slot="' + slot + '"]')
+        ?.classList.add("drop-category");
+      return {
+        category: "None" as const,
+        to: old >= 0 && old < slot ? slot - 1 : slot,
+      };
     }
-    const others = Array.from(origin.querySelectorAll("article")).filter(
-      (el) => el.dataset.id !== row.id,
-    );
-    others.forEach((el) => el.classList.remove("drop-before", "drop-after"));
+    const cards = Array.from(section.querySelectorAll("article"));
+    const others = cards.filter((el) => el.dataset.id !== row.id);
+    if (!others.length) {
+      if (section === origin) return;
+      section.classList.add("drop-category");
+      return {
+        category,
+        to: all.filter((r) => r.category === category).length,
+      };
+    }
     const i = others.findIndex((el) => {
       const box = el.getBoundingClientRect();
       return y < box.top + box.height / 2;
     });
+    const to = i < 0 ? others.length : i;
+    if (section === origin && cards[to]?.dataset.id === row.id) return;
     (others[i] ?? others.at(-1))?.classList.add(
       i < 0 ? "drop-after" : "drop-before",
     );
-    return i < 0 ? others.length : i;
+    return { category, to };
   }
   function trackTouch(x: number, y: number) {
     cancelAnimationFrame(scroll.current);
@@ -203,30 +197,21 @@ export default function AppGroups({
     const target = indicate(x, y);
     clear();
     if (!current || target === undefined) return;
-    const { row, origin } = current;
-    if (typeof target === "object") assign(row, "None", target.to);
-    else if (typeof target === "string") assign(row, target);
-    else if (origin.querySelectorAll("article")[target]?.dataset.id !== row.id)
-      move(row.id, target, pins.includes(row.id));
+    assign(current.row, target.category, target.to);
   }
   return (
     <section
       aria-label="App rotation"
       ref={root}
       onDragOver={(e) => {
-        if (
-          !drag.current ||
-          (!grouped && !drag.current.origin.contains(e.target as Node))
-        )
-          return;
+        if (!drag.current) return;
         e.preventDefault();
         e.dataTransfer.dropEffect = "move";
         indicate(e.clientX, e.clientY);
       }}
       onDrop={(e) => {
         e.preventDefault();
-        if (!grouped && !drag.current?.origin.contains(e.target as Node))
-          return clear();
+
         drop(e.clientX, e.clientY);
       }}
     >
@@ -236,18 +221,14 @@ export default function AppGroups({
         const silenced = category && mutedCategories.includes(category);
         return (
           <Fragment key={title}>
-            {grouped && (
-              <div className="group-gap" data-slot={index} aria-hidden="true" />
-            )}
+            <div className="group-gap" data-slot={index} aria-hidden="true" />
             <section
               className="app-group"
               data-category={category}
-              data-standalone={grouped && !category ? index : undefined}
-              aria-label={
-                grouped && !category ? rows[0].name + " · no category" : title
-              }
+              data-standalone={!category ? index : undefined}
+              aria-label={!category ? rows[0].name + " · no category" : title}
             >
-              {category ? (
+              {category && (
                 <div className="category-heading">
                   <h2>
                     <button
@@ -289,8 +270,6 @@ export default function AppGroups({
                     {silenced ? "Unmute group" : "Mute group"}
                   </button>
                 </div>
-              ) : (
-                !grouped && <h2>{title}</h2>
               )}
               {!closed && !rows.length && (
                 <div className="empty-group">Drop an app here</div>
@@ -332,28 +311,17 @@ export default function AppGroups({
                     >
                       <button
                         className="drag-handle"
-                        aria-label={
-                          "Move " +
-                          name +
-                          (grouped ? " between categories" : "") +
-                          " with up and down arrows"
-                        }
+                        aria-label={"Move " + name + " with up and down arrows"}
                         title="Drag or use ↑ and ↓"
                         onKeyDown={(e) => {
                           if (e.key === "ArrowUp" || e.key === "ArrowDown") {
                             e.preventDefault();
                             const step = e.key === "ArrowUp" ? -1 : 1;
-                            if (grouped) {
-                              if (category)
-                                assign(row, "None", index + Number(step > 0));
-                              else {
-                                const next = sections[index + step];
-                                if (next?.category) assign(row, next.category);
-                                else if (next)
-                                  assign(row, "None", index + step);
-                              }
-                            } else if (rows[i + step])
-                              move(id, i + step, pinned);
+                            if (category) {
+                              if (rows[i + step])
+                                assign(row, category, i + step);
+                            } else if (sections[index + step])
+                              assign(row, "None", index + step);
                           }
                         }}
                         onPointerDown={(e) => {
@@ -414,9 +382,6 @@ export default function AppGroups({
                       </button>
                       <div className="app-title">
                         <strong>{name}</strong>
-                        {paused && !category && (
-                          <small>{row.category} muted</small>
-                        )}
                       </div>
                       <div className="row-controls">
                         <button
@@ -443,13 +408,11 @@ export default function AppGroups({
           </Fragment>
         );
       })}
-      {grouped && (
-        <div
-          className="group-gap"
-          data-slot={sections.length}
-          aria-hidden="true"
-        />
-      )}
+      <div
+        className="group-gap"
+        data-slot={sections.length}
+        aria-hidden="true"
+      />
     </section>
   );
 }

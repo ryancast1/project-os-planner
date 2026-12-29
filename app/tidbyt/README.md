@@ -11,7 +11,7 @@ The signed-in manager at `/tidbyt` uses the same account as the rest of Project 
 
 ## Categories
 
-The Categories view groups placements without changing rotation order. An unset category inherits the catalog's `defaultCategory`. Dragging uses `{"type":"categorize","id":"UUID","category":"Fun"}`. The editor also accepts a category on save.
+Playback follows the visible list, skipping ineligible apps. Eligible pins restrict playback to pinned apps in the same order. An unset category inherits the catalog's `defaultCategory`. Dragging uses `{"type":"categorize","id":"UUID","category":"Fun","to":0}`. The zero-based position is within the destination category after removing the moving app. The editor also accepts a category on save.
 
 Use `{"type":"categorize","id":"UUID","category":"None","to":1}` for a standalone app. The zero-based position counts entries in `categoryLayout` after removing the moving app. The layout contains fixed category names and standalone placement IDs.
 
