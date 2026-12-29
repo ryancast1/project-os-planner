@@ -1,4 +1,7 @@
 export type WindowET = { start: string; end: string };
+export const categories = ["Weather", "Markets", "Personal", "Fun"] as const;
+export type Category = (typeof categories)[number];
+export type Assignment = Category | "None";
 export type Display = WindowET & {
   brightness: number;
   night: "disabled" | "blank" | "clock";
@@ -6,6 +9,7 @@ export type Display = WindowET & {
 export type Placement = {
   id: string;
   app: string;
+  category?: Assignment;
   name: string;
   seconds: number;
   enabled: boolean;
@@ -40,9 +44,13 @@ export type Rotation = {
   rows: Placement[];
   pins: Override[];
   mutes: Override[];
+  mutedCategories: Category[];
+  categoryLayout: string[];
   display: Display;
 };
 export type Command =
+  | { type: "categorize"; id: string; category: Assignment; to?: number }
+  | { type: "categoryMute"; category: Category; muted: boolean }
   | { type: "save"; row: Placement; copyFrom?: string }
   | { type: "remove"; id: string }
   | { type: "pin" | "mute"; id: string; until: number | null | false }
@@ -86,7 +94,11 @@ export type Definition = {
   palette?: Record<string, string>;
   frames?: string[][];
 };
-export type App = Definition & { id: string; version: number };
+export type App = Definition & {
+  id: string;
+  version: number;
+  defaultCategory: Category;
+};
 export function marketFeed(renderer: string, settings: Record<string, string>) {
   if (renderer === "bitcoin") return "bitcoin";
   if (renderer === "stocks" && settings?.market === "sp500") return "sp500";
@@ -96,6 +108,7 @@ export function createPlacement(def: App): Placement {
   return {
     id: crypto.randomUUID(),
     app: def.id,
+    category: def.defaultCategory,
     name: def.id === "stocks" ? "S&P 500" : def.name,
     settings: { ...def.defaults },
     seconds: 15,

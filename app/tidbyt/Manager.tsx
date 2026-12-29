@@ -10,7 +10,7 @@ import {
   marketFeed,
   screenWarning,
 } from "@/lib/tidbyt/rotation";
-import Group from "./Group";
+import AppGroups from "./Group";
 import { DisplayEditor, Editor, Frame } from "./Editor";
 import { useDevice } from "./useDevice";
 import { simulate } from "./preview";
@@ -118,6 +118,7 @@ function RotationManager({ owner }: { owner: string }) {
   }>();
 
   const [simulate, setSimulate] = useState(false);
+  const [grouped, setGrouped] = useState(true);
   const displayRevision = useRef(0);
   useEffect(() => {
     const hide = () => {
@@ -134,9 +135,7 @@ function RotationManager({ owner }: { owner: string }) {
       </>
     );
   const warning = screenWarning(state, notice.error);
-  const { pins, mutes, expiry, reasons } = state;
-  const pinned = pins.map((pin) => state.rows.find((r) => r.id === pin.id)!);
-  const ordinary = state.rows.filter((row) => !pinned.includes(row));
+  const { pins, mutes, expiry, reasons, mutedCategories } = state;
   const playlist = state.eligible.map(
     (id) => state.rows.find((row) => row.id === id)!,
   );
@@ -253,37 +252,47 @@ function RotationManager({ owner }: { owner: string }) {
         {notice.text}
       </p>
       <section className="toolbar">
-        <span>
-          {state.rows.length} app{state.rows.length !== 1 ? "s" : ""}
-        </span>
+        <div className="app-views" role="group" aria-label="App view">
+          <button aria-pressed={grouped} onClick={() => setGrouped(true)}>
+            Categories
+          </button>
+          <button aria-pressed={!grouped} onClick={() => setGrouped(false)}>
+            Rotation
+          </button>
+        </div>
         <button onClick={() => open("app")}>Add app</button>
       </section>
-      <section aria-label="App rotation">
-        {!state.rows.length && (
-          <p className="empty">No apps. Add one to get started.</p>
-        )}
-        {[true, false].map((pin) => (
-          <Group
-            key={String(pin)}
-            rows={pin ? pinned : ordinary}
-            pinned={pin}
-            muted={muted}
-            pending={pending}
-            duration={duration}
-            toggle={(id, type, active) =>
-              commit({ type, id, until: active ? false : null })
-            }
-            edit={(r) => open("app", r)}
-            move={(id, to) => commit({ type: "move", id, to, pinned: pin })}
-          />
-        ))}
-      </section>
+      {!state.rows.length && !grouped && (
+        <p className="empty">No apps. Add one to get started.</p>
+      )}
+      <AppGroups
+        rows={state.rows}
+        grouped={grouped}
+        pins={pins.map((p) => p.id)}
+        mutedCategories={mutedCategories}
+        layout={state.categoryLayout}
+        assign={(row, category, to) =>
+          commit({ type: "categorize", id: row.id, category, to })
+        }
+        muteCategory={(category, muted) =>
+          commit({ type: "categoryMute", category, muted })
+        }
+        muted={muted}
+        pending={pending}
+        duration={duration}
+        toggle={(id, type, active) =>
+          commit({ type, id, until: active ? false : null })
+        }
+        edit={(r) => open("app", r)}
+        move={(id, to, pinned) => commit({ type: "move", id, to, pinned })}
+      />
       <p className="hint">
-        Drag within a section to reorder. Eligible pins play exclusively and
-        ignore app hours.
+        {grouped
+          ? "Drag into a group or drop between groups to keep an app separate. Group mutes preserve individual mutes and pins."
+          : "Drag within a section to reorder. Eligible pins play exclusively and ignore app hours."}
       </p>
       <p className="hint">
-        {!!(pins.length || mutes.length) && (
+        {!!(pins.length || mutes.length || mutedCategories.length) && (
           <button onClick={() => commit({ type: "normal" })}>
             Clear pins and mutes
           </button>

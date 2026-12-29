@@ -9,6 +9,14 @@ The signed-in manager at `/tidbyt` uses the same account as the rest of Project 
 - The GET endpoint uses a separate revocable bearer. POST simulation uses the owner's login and an independent cursor. A successful response only confirms delivery from the server.
 - Verify `node --test lib/tidbyt/*.test.mjs` and `npm run build` before deployment. SQL tests in `supabase/tests/tidbyt*.sql` are for disposable databases with synthetic data only. After deployment check unauthenticated denial, the management route and the physical screen's advancing playback counter without exposing a key.
 
+## Categories
+
+The Categories view groups placements without changing rotation order. An unset category inherits the catalog's `defaultCategory`. Dragging uses `{"type":"categorize","id":"UUID","category":"Fun"}`. The editor also accepts a category on save.
+
+Use `{"type":"categorize","id":"UUID","category":"None","to":1}` for a standalone app. The zero-based position counts entries in `categoryLayout` after removing the moving app. The layout contains fixed category names and standalone placement IDs.
+
+Use `{"type":"categoryMute","category":"Weather","muted":true}` to pause a whole group, including pins. Use false to resume. Individual mutes, overrides and expiry times remain independent. The four categories are Weather, Markets, Personal and Fun. Clear pins and mutes also clears group mutes.
+
 ## NYC Radar
 
 The private `radar` app takes string settings `{"zoom":"34","loop":"5"}`. Widths are 24, 34 or 65 miles. Loops are 5 or 10 seconds, shortened for a five-second placement. The clock uses New York time. Cyan marks the newest image.

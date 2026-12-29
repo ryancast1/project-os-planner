@@ -34,7 +34,13 @@ export function previewDevice(owner: string) {
       if (error.code === "P0001") throw Error(error.message);
       throw Error("Couldn’t sync Tidbyt. Check your connection and try again.");
     }
-    return data;
+    const state: Rotation = data;
+    const defaults = new Map(
+      state.catalog.map((a) => [a.id, a.defaultCategory]),
+    );
+    for (const row of state.rows)
+      row.category ??= defaults.get(row.app) ?? "Fun";
+    return state;
   }
   return { load, close: () => controller.abort() };
 }

@@ -2,6 +2,8 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import Image from "next/image";
 import {
   type App,
+  categories,
+  type Assignment,
   createPlacement,
   markets,
   marketFeed,
@@ -353,6 +355,20 @@ export function Editor({
               value={row.name}
               onChange={(e) => update({ name: e.target.value })}
             />
+          </label>
+          <label>
+            Category
+            <select
+              value={row.category}
+              onChange={(e) =>
+                update({ category: e.target.value as Assignment })
+              }
+            >
+              <option value="None">No category</option>
+              {categories.map((category) => (
+                <option key={category}>{category}</option>
+              ))}
+            </select>
           </label>
           <label>
             Seconds per screen
