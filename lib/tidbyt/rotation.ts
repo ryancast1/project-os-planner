@@ -61,6 +61,7 @@ export const tidbytDevice = "nyc-test";
 export type Definition = {
   name: string;
   renderer:
+    | "subway"
     | "radar"
     | "rain"
     | "stocks"

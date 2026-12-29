@@ -1,5 +1,7 @@
 import { unstable_cache } from "next/cache";
 import { createRadar, download } from "@/lib/tidbyt/radar/history.mjs";
+import { createSubway } from "@/lib/tidbyt/subway/arrivals.mjs";
+import { subwayFrame } from "@/lib/tidbyt/subway/board.mjs";
 import { football } from "@/lib/tidbyt/nfl/playback.mjs";
 import { createClient } from "@supabase/supabase-js";
 import {
@@ -12,6 +14,8 @@ import {
   type Placement,
   type Definition,
 } from "@/lib/tidbyt/rotation";
+
+const subway = createSubway();
 
 // Only immutable public tiles enter the shared cache, never a device response.
 const radar = createRadar(
@@ -41,6 +45,8 @@ export async function render(
   if (!row) return encodeFrames([new Uint8Array(6144)]);
   if (!definition) throw Error("Unknown app.");
   validate(row, definition);
+  if (definition.renderer === "subway")
+    return encodeFrames([subwayFrame(await subway())]);
   if (definition.renderer === "radar")
     return radar({
       zoom: row.settings.zoom,

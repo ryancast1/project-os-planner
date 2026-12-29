@@ -17,3 +17,7 @@ The private `radar` app takes string settings `{"zoom":"34","loop":"5"}`. Widths
 - The timeline is checked on demand. The server shares time-specific public tiles between widths, keeps the last good loop through short outages, and skips radar after 30 minutes without a recent frame. No scheduled worker or new database feed is needed.
 - The map uses centered 512px Web Mercator tiles at z7. The fixed center is a neighborhood reference point. If it changes, regenerate the matching Census land masks and change the tile cache key. Each mask stores five land-coverage levels sampled over a 64 by 32 grid.
 - The timeline, colors, projection and animation tests run with the other Tidbyt tests. Verify the latest timestamp and motion on the screen after changes to upstream tiles or encoding.
+
+## 72 St Subway
+
+The private `subway` app uses empty settings. It reads the [MTA N/Q/R/W feed](https://api.mta.info/) on demand, selecting only Q03N and Q03S on Second Avenue. Each row holds three distinct train estimates, including any N serving the station. Numbers show whole minutes remaining, <1 includes trains at the platform awaiting departure, and a dash indicates no further prediction. The server shares the feed for up to 20 seconds and skips the app if it cannot obtain data within a minute of the feed timestamp. The screen itself never contacts the MTA.

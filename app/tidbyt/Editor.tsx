@@ -257,6 +257,8 @@ export function Editor({
             );
           else if (renderer === "nfl" || renderer === "nfl-probability")
             setMessage("NFL · ESPN");
+          else if (renderer === "subway")
+            setMessage("72 St & 2 Av · MTA arrival estimates in minutes");
           else if (renderer === "radar")
             setMessage("Times in New York · Cyan marks the latest frame");
           else if (renderer === "pixels") setMessage("64 × 32 WebP");
@@ -386,6 +388,13 @@ export function Editor({
                 </label>
               )}
             </>
+          )}
+          {definition.renderer === "subway" && (
+            <p className="hint">
+              72 St &amp; Second Ave · ↑ Uptown · ↓ Downtown
+              <br />
+              &lt;1 means under a minute. A dash means no prediction.
+            </p>
           )}
           {definition.renderer === "radar" && (
             <>
