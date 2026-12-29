@@ -11,7 +11,7 @@ export default function HomePage() {
     { href: "/books", title: "Books", icon: "/icons/book-v2.png" },
     { href: "/vice", title: "Vices", icon: "/icons/vice.png" },
     { href: "/trich", title: "Trich Tracker", icon: "/icons/trich.png" },
-    { href: "/tidbyt", title: "Tidbyt", icon: "/icons/tidbyt.svg" },
+    { href: "/tidbyt", title: "Tidbyt", icon: "/icons/tidbyt.png" },
     { href: "/home", title: "Home", icon: "/icons/home.svg" },
     { href: "/packing", title: "Packing", icon: "/icons/packing.png" },
     { href: "/sick", title: "Sick Log", icon: "/icons/sick.png" },
