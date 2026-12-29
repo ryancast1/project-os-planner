@@ -42,10 +42,13 @@ async function deliver(request: Request, simulation: boolean) {
         }
         return data;
       },
-      async finish(ticket, image_bytes) {
-        const { data, error } = await db
+      async finish(ticket, image_bytes, nflSeconds) {
+        const rpc = db
           .rpc("tidbyt_frame", { ...params, ticket, image_bytes })
           .abortSignal(signal);
+        if (nflSeconds !== undefined)
+          rpc.setHeader("x-tidbyt-nfl-seconds", String(nflSeconds));
+        const { data, error } = await rpc;
         return error ? null : data;
       },
     });

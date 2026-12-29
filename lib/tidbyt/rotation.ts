@@ -155,7 +155,11 @@ export function validate(row: Placement, def: Definition) {
     !s ||
     Array.isArray(s) ||
     typeof s !== "object" ||
-    Object.keys(s).length !== Object.keys(def.defaults).length ||
+    (def.renderer === "nfl" || def.renderer === "nfl-probability"
+      ? Object.keys(s).some((key) => key !== "game") ||
+        ("game" in s &&
+          (typeof s.game !== "string" || !/^\d{1,12}$/.test(s.game)))
+      : Object.keys(s).length !== Object.keys(def.defaults).length) ||
     !Object.keys(def.defaults).every((k) => typeof s[k] === "string")
   )
     throw Error("Invalid app settings.");

@@ -66,16 +66,33 @@ async function requestFrame(path: string, body: object, signal: AbortSignal) {
   return res;
 }
 
+export async function nflGames(
+  signal: AbortSignal,
+): Promise<{ id: string; label: string }[]> {
+  const {
+    data: { session },
+  } = await supabase.auth.getSession();
+  if (!session) throw Error("Sign in to load games.");
+  const res = await fetch("/api/tidbyt/nfl", {
+    signal,
+    headers: { Authorization: "Bearer " + session.access_token },
+  });
+  if (!res.ok) throw Error("Couldn’t load games.");
+  return res.json();
+}
+
 export async function renderPreview(
   row: Placement,
   signal: AbortSignal,
   version: number,
 ) {
   const res = await requestFrame("preview", { row, version }, signal);
+  if (res.status === 204) return null;
   return {
     image: await res.blob(),
     dataAt: Number(res.headers.get("X-Tidbyt-Data-At")) || null,
     timer: res.headers.get("X-Tidbyt-Timer"),
+    seconds: Number(res.headers.get("X-Tidbyt-Seconds")),
     marketAt: Number(res.headers.get("X-Tidbyt-Market-At")) || null,
     rainAt: Number(res.headers.get("X-Tidbyt-Rain-At")) || null,
   };

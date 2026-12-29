@@ -18,18 +18,21 @@ type Selection = {
   definition?: Definition | null;
 };
 
+export type Rendered = Uint8Array | { image: Uint8Array; dwell: number } | null;
+
 type Delivery = {
   signal: AbortSignal;
   select: (known: string) => Promise<Selection | null>;
   finish: (
     ticket: string,
     bytes: number,
+    nflSeconds?: number,
   ) => Promise<{ accepted: boolean; skipped?: boolean } | null>;
   render: (
     row: Placement | null,
     definition: Definition | null,
     clock?: { at: number; seconds: number },
-  ) => Promise<Uint8Array>;
+  ) => Promise<Rendered>;
 };
 
 // A delayed native encoder must not tie up the HTTP request. Its eventual
@@ -42,7 +45,7 @@ async function timedRender(
 ) {
   signal.throwIfAborted();
   const deadline = AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]);
-  return new Promise<Uint8Array>((resolve, reject) => {
+  return new Promise<Rendered>((resolve, reject) => {
     const stop = () => reject(deadline.reason);
     deadline.addEventListener("abort", stop, { once: true });
     const clock =
@@ -71,6 +74,7 @@ export function createDelivery(
       if (!plan?.ticket) return null;
       signal.throwIfAborted();
       const key = plan.cacheKey;
+      let nflSeconds: number | undefined;
       let image = key ? available.get(key) : undefined;
       if (!image) {
         if (
@@ -83,8 +87,22 @@ export function createDelivery(
           // The initial two-hour radar history can require 13 public tiles.
           // Leave room for confirmation within the existing device lease.
           const budget =
-            plan.definition?.renderer === "radar" ? 4800 : timeoutMs;
-          image = await timedRender(render, plan, signal, budget);
+            plan.definition?.renderer === "radar" ||
+            plan.definition?.renderer?.startsWith("nfl")
+              ? 4800
+              : timeoutMs;
+          const result = await timedRender(render, plan, signal, budget);
+          if (result === null) {
+            signal.throwIfAborted();
+            const idle = await finish(plan.ticket, 0, 0);
+            if (!idle?.skipped) return null;
+            continue;
+          }
+          if (result instanceof Uint8Array) image = result;
+          else {
+            image = result.image;
+            nflSeconds = result.dwell;
+          }
           if (!image.byteLength || image.byteLength > 450000)
             throw Error("Invalid image size");
         } catch {
@@ -116,7 +134,7 @@ export function createDelivery(
             : coldWaitMs;
         if (station || !plan.cached) await wait(delay, undefined, { signal });
       }
-      const receipt = await finish(plan.ticket, image.byteLength);
+      const receipt = await finish(plan.ticket, image.byteLength, nflSeconds);
       signal.throwIfAborted();
       if (!receipt) return null;
       if (!receipt.accepted) continue;
@@ -125,7 +143,10 @@ export function createDelivery(
         cache.set(key, image);
         if (cache.size > 16) cache.delete(cache.keys().next().value!);
       }
-      return { image, plan };
+      return {
+        image,
+        plan: nflSeconds === undefined ? plan : { ...plan, dwell: nflSeconds },
+      };
     }
     return null;
   };

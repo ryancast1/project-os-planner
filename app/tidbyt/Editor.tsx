@@ -15,7 +15,69 @@ import {
   type Placement,
   type WindowET,
 } from "@/lib/tidbyt/rotation";
-import { renderPreview } from "./preview";
+import { nflGames, renderPreview } from "./preview";
+
+function GamePicker({
+  value,
+  change,
+  probability,
+}: {
+  value: string;
+  change: (id: string) => void;
+  probability: boolean;
+}) {
+  const [games, setGames] = useState<{ id: string; label: string }[]>();
+  const [failed, setFailed] = useState(false);
+  const [retry, setRetry] = useState(0);
+  useEffect(() => {
+    const controller = new AbortController();
+    nflGames(controller.signal)
+      .then(setGames)
+      .catch(() => {
+        if (!controller.signal.aborted) setFailed(true);
+      });
+    return () => controller.abort();
+  }, [retry]);
+  const expired = value && games && !games.some((g) => g.id === value);
+  return (
+    <>
+      <label>
+        Game this week
+        <select
+          value={expired ? "" : value}
+          onChange={(e) => change(e.target.value)}
+        >
+          <option value="">All live games</option>
+          {!games && value && <option value={value}>Saved game</option>}
+          {games?.map((g) => (
+            <option key={g.id} value={g.id}>
+              {g.label}
+            </option>
+          ))}
+        </select>
+      </label>
+      {failed ? (
+        <button
+          type="button"
+          onClick={() => {
+            setFailed(false);
+            setRetry((n) => n + 1);
+          }}
+        >
+          Retry loading games
+        </button>
+      ) : (
+        !games && <p className="hint">Loading this week’s games…</p>
+      )}
+      <p className="hint">
+        {probability
+          ? "One chart per live game. Skips this turn when no matching game is live."
+          : "Full screen per live game. A pick takes priority during live games and on its game day. On off days the whole week plays at 5 seconds per page."}{" "}
+        Picks reset when the week changes.
+      </p>
+    </>
+  );
+}
 
 type Actions = { send: (cmd: Command) => Promise<void>; close: () => void };
 
@@ -204,6 +266,8 @@ export function Editor({
   useEffect(() => () => request.current?.abort(), []);
   const s = row.settings;
   const definition = catalog.find((app) => app.id === row.app)!;
+  const nfl =
+    definition.renderer === "nfl" || definition.renderer === "nfl-probability";
   function update(change: Partial<Placement>) {
     request.current?.abort();
     setFrame(undefined);
@@ -237,12 +301,17 @@ export function Editor({
         validate(previewRow, definition);
       if (kind === "preview") {
         setMessage("Rendering…");
-        const { image, rainAt, marketAt, dataAt, timer } = await renderPreview(
+        const preview = await renderPreview(
           previewRow,
           controller.signal,
           definition.version,
         );
         if (!controller.signal.aborted) {
+          if (!preview) {
+            setMessage("No matching live game. This turn will be skipped.");
+            return;
+          }
+          const { image, rainAt, marketAt, dataAt, timer } = preview;
           setFrame(image);
           const waiting = "Waiting for fresh data. Preview again shortly.";
           const renderer = definition.renderer;
@@ -265,7 +334,7 @@ export function Editor({
                 : waiting,
             );
           else if (renderer === "nfl" || renderer === "nfl-probability")
-            setMessage("NFL · ESPN");
+            setMessage("NFL · ESPN · " + preview.seconds + " seconds total");
           else if (renderer === "subway")
             setMessage("72 St & 2 Av · MTA arrival estimates in minutes");
           else if (renderer === "radar")
@@ -370,8 +439,15 @@ export function Editor({
               ))}
             </select>
           </label>
+          {nfl && (
+            <GamePicker
+              value={s.game ?? ""}
+              probability={definition.renderer === "nfl-probability"}
+              change={(game) => update({ settings: game ? { game } : {} })}
+            />
+          )}
           <label>
-            Seconds per screen
+            {nfl ? "Seconds per game" : "Seconds per screen"}
             <input
               required
               type="number"

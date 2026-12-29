@@ -34,11 +34,16 @@ export async function POST(request: Request) {
       if (quote.error) return new Response(null, { status: 503, headers });
       data.quote = quote.data;
     }
-    const image = await render(row, data);
+    const result = await render(row, data);
+    if (!result) return new Response(null, { status: 204, headers });
+    const image = result instanceof Uint8Array ? result : result.image;
     return new Response(new Uint8Array(image), {
       headers: {
         ...headers,
         "Content-Type": "image/webp",
+        ...(result instanceof Uint8Array
+          ? {}
+          : { "X-Tidbyt-Seconds": String(result.dwell) }),
         ...(data.data?.time
           ? { "X-Tidbyt-Data-At": String(data.data.time) }
           : {}),

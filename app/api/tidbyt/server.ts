@@ -68,8 +68,18 @@ export async function render(
     definition.renderer === "nfl" ||
     definition.renderer === "nfl-probability"
   ) {
-    const { frames, delay } = await football(definition.renderer, row.seconds);
-    return encodeFrames(frames, delay);
+    const turn = await football(
+      definition.renderer,
+      row.seconds,
+      undefined,
+      undefined,
+      row.settings.game,
+    );
+    if (!turn) return null;
+    return {
+      image: await encodeFrames(turn.frames, turn.delay),
+      dwell: turn.dwell,
+    };
   }
   return encodeFrames(
     renderFrames({ ...row, app: definition.renderer }, definition),
