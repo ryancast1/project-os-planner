@@ -203,31 +203,31 @@ export default function Group({
             >
               ⠿
             </button>
-            <div className="app-title">
-              <button
-                className="pin"
-                aria-pressed={pinned}
-                aria-label={(pinned ? "Unpin " : "Pin ") + name}
-                title={pinned ? "Unpin" : "Pin"}
-                onClick={() => toggle(id, "pin", pinned)}
+            <button
+              className="pin"
+              aria-pressed={pinned}
+              aria-label={(pinned ? "Unpin " : "Pin ") + name}
+              title={pinned ? "Unpin" : "Pin"}
+              onClick={() => toggle(id, "pin", pinned)}
+            >
+              <svg
+                aria-hidden="true"
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
               >
-                <svg
-                  aria-hidden="true"
-                  width="20"
-                  height="20"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.8"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <path
-                    transform="rotate(40 12 12)"
-                    d="M7 3h10M8 3l1 7-3 3v2h12v-2l-3-3 1-7M12 15v7"
-                  />
-                </svg>
-              </button>
+                <path
+                  transform="rotate(40 12 12)"
+                  d="M7 3h10M8 3l1 7-3 3v2h12v-2l-3-3 1-7M12 15v7"
+                />
+              </svg>
+            </button>
+            <div className="app-title">
               <strong>{name}</strong>
             </div>
             <div className="row-controls">

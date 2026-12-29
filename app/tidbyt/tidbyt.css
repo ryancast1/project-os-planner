@@ -140,9 +140,6 @@
     border-bottom: 1px solid #30343c;
   }
   .app-title {
-    display: flex;
-    align-items: center;
-    gap: 8px;
     flex: 1;
     min-width: 0;
     overflow-wrap: anywhere;
@@ -469,21 +466,20 @@
   /* A shallow title row and a grip spanning the full left edge. */
   @media (max-width: 650px) {
     .app-card {
-      grid-template-columns: 32px minmax(0, 1fr);
+      grid-template-columns: 32px auto minmax(0, 1fr);
       grid-template-rows: auto auto;
       gap: 5px 6px;
       padding: 10px 0;
     }
     .app-title {
-      grid-column: 2;
+      grid-column: 2 / -1;
       grid-row: 1;
       line-height: 1.2;
       padding: 0;
     }
     .pin {
-      width: 36px;
-      height: 36px;
-      min-height: 36px;
+      grid-column: 2;
+      grid-row: 2;
     }
     .drag-handle {
       grid-column: 1;
@@ -499,7 +495,7 @@
       border-radius: 6px;
     }
     .row-controls {
-      grid-column: 2;
+      grid-column: 3;
       grid-row: 2;
       gap: 5px;
     }
@@ -525,7 +521,7 @@
       padding-right: 8px;
     }
     .app-card {
-      grid-template-columns: 26px minmax(0, 1fr);
+      grid-template-columns: 26px auto minmax(0, 1fr);
       column-gap: 4px;
     }
     .drag-handle {
