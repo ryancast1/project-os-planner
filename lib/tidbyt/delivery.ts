@@ -10,6 +10,7 @@ type Selection = {
   rainAt?: number | null;
   dataAt?: number | null;
   source?: string;
+  nightAt?: number;
   marketAt?: number | null;
   cacheKey?: string;
   cached?: boolean;
@@ -27,6 +28,7 @@ type Delivery = {
   render: (
     row: Placement | null,
     definition: Definition | null,
+    clock?: { at: number; seconds: number },
   ) => Promise<Uint8Array>;
 };
 
@@ -43,7 +45,11 @@ async function timedRender(
   return new Promise<Uint8Array>((resolve, reject) => {
     const stop = () => reject(deadline.reason);
     deadline.addEventListener("abort", stop, { once: true });
-    render(plan.row ?? null, plan.definition ?? null)
+    const clock =
+      plan.source === "clock" && plan.nightAt != null
+        ? { at: plan.nightAt, seconds: plan.dwell }
+        : undefined;
+    render(plan.row ?? null, plan.definition ?? null, clock)
       .then(resolve, reject)
       .finally(() => deadline.removeEventListener("abort", stop));
   });

@@ -59,6 +59,8 @@ async function deliver(request: Request, simulation: boolean) {
       "Tronbyt-Dwell-Secs": String(plan.dwell),
     });
     if (simulation) {
+      if (plan.source === "clock")
+        responseHeaders.set("X-Tidbyt-Night", "clock");
       if (plan.dataAt)
         responseHeaders.set("X-Tidbyt-Data-At", String(plan.dataAt));
       if (plan.marketAt)

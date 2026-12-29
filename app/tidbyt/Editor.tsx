@@ -161,12 +161,19 @@ export function DisplayEditor({
           >
             <option value="disabled">No schedule</option>
             <option value="blank">Screen off</option>
+            <option value="clock">Dim clock</option>
           </select>
         </label>
-        {display.night === "blank" && (
+        {display.night !== "disabled" && (
           <Times value={display} update={(t) => save({ ...display, ...t })} />
         )}
-        <p className="hint">Schedules use New York time.</p>
+        <p className="hint">
+          Schedules use New York time.
+          {display.night === "clock" &&
+            ` The amber clock uses ${Math.min(5, display.brightness)}% brightness.`}
+          {display.night !== "disabled" &&
+            " Overnight changes can take up to about 3 minutes."}
+        </p>
         <p role="status" className={error ? "error" : "hint"}>
           {status}
         </p>

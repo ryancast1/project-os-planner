@@ -1,4 +1,5 @@
 import { unstable_cache } from "next/cache";
+import { nightClock } from "@/lib/tidbyt/night.mjs";
 import { createRadar, download } from "@/lib/tidbyt/radar/history.mjs";
 import { createSubway } from "@/lib/tidbyt/subway/arrivals.mjs";
 import { subwayFrames } from "@/lib/tidbyt/subway/board.mjs";
@@ -41,7 +42,12 @@ export function database(authorization?: string) {
 export async function render(
   row: Placement | null,
   definition: Definition | null,
+  clock?: { at: number; seconds: number },
 ) {
+  if (clock) {
+    const { frames, delays } = nightClock(clock.at, clock.seconds);
+    return encodeFrames(frames, delays);
+  }
   if (!row) return encodeFrames([new Uint8Array(6144)]);
   if (!definition) throw Error("Unknown app.");
   validate(row, definition);

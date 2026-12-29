@@ -82,6 +82,7 @@ export async function simulate(signal: AbortSignal) {
     dataAt: Number(res.headers.get("X-Tidbyt-Data-At")) || null,
     marketAt: Number(res.headers.get("X-Tidbyt-Market-At")) || null,
     rainAt: Number(res.headers.get("X-Tidbyt-Rain-At")) || null,
+    clock: res.headers.get("X-Tidbyt-Night") === "clock",
     id: res.headers.get("X-Tidbyt-Placement"),
     seconds: Number(res.headers.get("Tronbyt-Dwell-Secs")),
     brightness: Number(res.headers.get("Tronbyt-Brightness")),

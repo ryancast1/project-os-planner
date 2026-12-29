@@ -8,6 +8,7 @@ import {
   type Rotation,
   type Command,
   marketFeed,
+  screenWarning,
 } from "@/lib/tidbyt/rotation";
 import Group from "./Group";
 import { DisplayEditor, Editor, Frame } from "./Editor";
@@ -30,6 +31,7 @@ function Simulation({ state }: { state: Rotation }) {
     id: string | null;
     at: number;
     brightness: number;
+    clock: boolean;
     rainAt: number | null;
     marketAt: number | null;
     dataAt: number | null;
@@ -66,13 +68,18 @@ function Simulation({ state }: { state: Rotation }) {
     <section aria-label="Simulated display">
       {result && (
         <>
-          <Frame blob={result.image} brightness={result.brightness} />
+          <Frame
+            blob={result.image}
+            brightness={result.clock ? 100 : result.brightness}
+          />
           <p>
             Last simulated fetch ·{" "}
             {result.id
               ? (state.rows.find((r) => r.id === result.id)?.name ??
                 "App changed")
-              : "Screen blank"}{" "}
+              : result.clock
+                ? "Night clock · Preview at full brightness"
+                : "Screen blank"}{" "}
             · {format(result.at)}
             {result.dataAt && <> · Data {format(result.dataAt)}</>}
             {result.marketAt && <> · Quote {format(result.marketAt)}</>}
@@ -126,6 +133,7 @@ function RotationManager({ owner }: { owner: string }) {
         <p role="status">{notice.text || "Loading…"}</p>
       </>
     );
+  const warning = screenWarning(state, notice.error);
   const { pins, mutes, expiry, reasons } = state;
   const pinned = pins.map((pin) => state.rows.find((r) => r.id === pin.id)!);
   const ordinary = state.rows.filter((row) => !pinned.includes(row));
@@ -155,12 +163,17 @@ function RotationManager({ owner }: { owner: string }) {
       <AppHeader onDisplay={() => open("display")} />
       <details
         id="health"
+        data-state={warning ? "warning" : "ok"}
         onToggle={(e) => {
           if (!e.currentTarget.open) setSimulate(false);
         }}
       >
-        <summary>Tidbyt · Rotation and status</summary>
+        <summary>
+          Tidbyt · Rotation and status
+          <span className="sr-only"> · {warning ?? "Screen connected"}</span>
+        </summary>
         <div>
+          {warning && <p role="status">{warning}</p>}
           The simulator runs separately from the screen.
           <br />
           {state.rows.some((r) => r.settings.sample === "Live")
@@ -187,9 +200,13 @@ function RotationManager({ owner }: { owner: string }) {
             );
           })}
           <br />
-          {playlist.length
-            ? "Eligible: " + playlist.map((r) => r.name).join(", ")
-            : "No eligible apps."}
+          {state.dark
+            ? state.display.night === "clock"
+              ? "Night mode · Dim clock"
+              : "Night mode · Screen off"
+            : playlist.length
+              ? "Eligible: " + playlist.map((r) => r.name).join(", ")
+              : "No eligible apps."}
           {state.rows.map((r) =>
             reasons[r.id] ? (
               <div key={r.id}>
@@ -210,8 +227,8 @@ function RotationManager({ owner }: { owner: string }) {
           )}
           {state.playback.screen?.at && (
             <div>
-              Last image served · {format(state.playback.screen.at)} ·
-              Playback unconfirmed
+              Last image served · {format(state.playback.screen.at)} · Playback
+              unconfirmed
             </div>
           )}
           {state.playback.screen?.lastError && (

@@ -1,7 +1,7 @@
 export type WindowET = { start: string; end: string };
 export type Display = WindowET & {
   brightness: number;
-  night: "disabled" | "blank";
+  night: "disabled" | "blank" | "clock";
 };
 export type Placement = {
   id: string;
@@ -14,6 +14,7 @@ export type Placement = {
 };
 export type Override = { id: string; until: number | null };
 export type Rotation = {
+  dark: boolean;
   rainAt?: number | null;
   marketAt?: Partial<Record<"bitcoin" | "sp500", number>> | null;
   revision: number;
@@ -27,6 +28,7 @@ export type Rotation = {
       {
         id: string | null;
         at: number | null;
+        recent: boolean;
         errors: number;
         lastError: number | null;
         frames: number;
@@ -160,4 +162,19 @@ export function validate(row: Placement, def: Definition) {
         : s.symbol !== ""))
   )
     throw Error("Check the market and symbol.");
+}
+
+export function screenWarning(state: Rotation, syncError: boolean) {
+  const screen = state.playback.screen;
+  if (syncError) return "Couldn’t sync the latest settings.";
+  if (!screen?.at) return "Waiting for the screen’s first request.";
+  if (!screen.recent) return "The screen hasn’t checked in recently.";
+  if (
+    (screen.lastError ?? 0) > screen.at ||
+    Object.values(state.reasons).some((reason) =>
+      reason.startsWith("Render failed"),
+    )
+  )
+    return "An app failed to render. Retrying soon.";
+  return null;
 }
