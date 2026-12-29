@@ -184,16 +184,12 @@ function RotationManager({ owner }: { owner: string }) {
               (app) => app.id === row.app,
             )?.renderer;
             const feed = marketFeed(renderer ?? "", row.settings);
-            if (!feed && renderer !== "stocks") return null;
-            const time = feed && state.marketAt?.[feed];
+            if (!feed) return null;
+            const time = state.marketAt?.[feed];
             return (
               <div key={row.id}>
                 {row.name} ·{" "}
-                {time
-                  ? "Quote " + format(time)
-                  : feed
-                    ? "Waiting for a fresh quote"
-                    : "Sample data"}
+                {time ? "Quote " + format(time) : "Waiting for a fresh quote"}
               </div>
             );
           })}

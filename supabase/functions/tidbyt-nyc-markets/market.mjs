@@ -18,12 +18,32 @@ function local(t) {
 const day = (t) => Math.floor(t / 1440) * 1440;
 const tradeDay = (t) => day(t + 360);
 const valid = (p) => Number.isFinite(p) && p > 0;
-export const sp500 = {
-  cash: "^GSPC",
-  future: "ES=F",
-  label: "S&P 500",
-  night: "FUT",
+const indexes = {
+  sp500: { cash: "^GSPC", future: "ES=F", label: "S&P" },
+  dow: { cash: "^DJI", future: "YM=F", label: "DOW" },
+  nasdaq: { cash: "^IXIC", future: "NQ=F", label: "NASDAQ" },
 };
+
+export function sessionFor(source, now) {
+  const symbol = /^symbol:([A-Z][A-Z0-9.-]{0,11})$/.exec(source)?.[1];
+  if (!symbol && !Object.hasOwn(indexes, source)) throw Error("Unknown feed");
+  const index = indexes[source];
+  const wall = local(now);
+  const weekday = new Date(day(wall) * 60000).getUTCDay();
+  const minute = wall % 1440;
+  const weekdayOpen = weekday >= 1 && weekday <= 5;
+  const night =
+    !symbol &&
+    ((weekday < 5 && minute >= 1080) || (weekdayOpen && minute < 570));
+  return {
+    symbol: symbol || (night ? index.future : index.cash),
+    label: symbol || index.label + (night ? " FUTURES" : ""),
+    stock: !!symbol,
+    night,
+    live: night || (weekdayOpen && minute >= 570 && minute < 960),
+    date: night ? tradeDay(wall) : day(wall),
+  };
+}
 export function contract(meta) {
   const m = meta.shortName?.match(/(Mar|Jun|Sep|Dec) (\d\d)$/);
   if (!m || meta.symbol !== "ES=F") return meta.symbol;
@@ -51,48 +71,40 @@ function rows({ meta, timestamp, indicators }, now) {
   }
   return list;
 }
-export function selectSession(
-  cash,
-  future,
-  now = Date.now() / 1000,
-  config = sp500,
-) {
-  const c = rows(cash, now).filter(([t]) => t % 1440 >= 570 && t % 1440 < 1080);
-  const f = future
-    ? rows(future, now).filter(([t]) => t % 1440 < 1020 || t % 1440 >= 1080)
-    : [];
-  if (!c.length) throw Error("Missing regular session");
-  const cd = day(c.at(-1)[0]),
-    fd = f.length ? tradeDay(f.at(-1)[0]) : -Infinity;
-  const night = fd > cd;
-  const date = night ? fd : cd;
-  const open = date + 570;
+
+export function selectSession(data, session, now) {
+  const { live, night, stock, label } = session;
+  const time = data.meta.regularMarketTime;
+  if (
+    !Number.isFinite(time) ||
+    time > now + 60 ||
+    time < now - (live ? 2700 : 4 * 86400)
+  )
+    throw Error("Stale session");
+  const date = live ? session.date : day(local(time));
+  const start = night ? -360 : 570,
+    end = night ? 570 : 960;
+  const base = data.meta.previousClose;
+  if (!valid(base)) throw Error("Missing prior close");
   const points = [];
-  function add(t, p, base) {
-    if (!valid(base)) throw Error("Missing previous close");
-    points.push({ t, p, r: 100 * (p / base - 1) });
+  let price;
+  for (const [wall, p] of rows(data, now)) {
+    const t = wall - date;
+    if (t < start || (night ? t >= end : t > end)) continue;
+    points.push([t, 100 * (p / base - 1)]);
+    price = p;
   }
-  if (fd === date) {
-    const base = future.meta.previousClose;
-    for (const [t, p] of f) {
-      if (t >= date - 360 && t < (night ? date + 1020 : open)) add(t, p, base);
-    }
-  }
-  const boundary = points.length;
-  if (!night) {
-    const base = cash.meta.previousClose;
-    for (const [t, p] of c)
-      if (t >= open) add(Math.min(t, date + 960), p, base);
-  }
-  if (!points.length) throw Error("No session prices");
-  const last = points.at(-1);
+  if (!points.length || (live && local(now) - date - points.at(-1)[0] > 45))
+    throw Error("No current session prices");
   return {
-    label: night ? config.night : config.label,
-    price: last.p,
-    change: last.r,
-    points,
-    split: !night && boundary ? open : null,
-    overnight: boundary,
+    time: time * 1000,
+    label,
     night,
+    start,
+    end,
+    change: points.at(-1)[1],
+    points,
+    split: null,
+    ...(stock ? { price, pointChange: price - base } : {}),
   };
 }

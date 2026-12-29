@@ -33,7 +33,7 @@ Deno.serve(async (request) => {
   }
   try {
     const source = await update("claim");
-    if (source !== "bitcoin" && source !== "sp500") return denied();
+    if (typeof source !== "string") return denied();
     let reading = null;
     try {
       reading = await readMarket(source);

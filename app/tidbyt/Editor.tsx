@@ -277,7 +277,7 @@ export function Editor({
                 ? "Live gauge · " + new Date(rainAt).toLocaleTimeString()
                 : waiting,
             );
-          else if (renderer === "rain" || renderer === "stocks")
+          else if (renderer === "rain")
             setMessage("Sample data · 64 × 32 WebP");
           else
             setMessage(
@@ -397,6 +397,11 @@ export function Editor({
                   ))}
                 </select>
               </label>
+              <p className="hint">
+                {s.market === "symbol"
+                  ? "US stocks · Regular trading hours, weekdays only. Shows price when space allows."
+                  : "Futures from 6 PM Sunday–Thursday. Chart resets at 9:30 AM ET. Change is measured from each market’s previous close."}
+              </p>
               {s.market === "symbol" && (
                 <label>
                   Symbol

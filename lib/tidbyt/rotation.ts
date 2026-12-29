@@ -20,7 +20,7 @@ export type Override = { id: string; until: number | null };
 export type Rotation = {
   dark: boolean;
   rainAt?: number | null;
-  marketAt?: Partial<Record<"bitcoin" | "sp500", number>> | null;
+  marketAt?: Partial<Record<string, number>> | null;
   revision: number;
   catalog: App[];
   eligible: string[];
@@ -101,7 +101,10 @@ export type App = Definition & {
 };
 export function marketFeed(renderer: string, settings: Record<string, string>) {
   if (renderer === "bitcoin") return "bitcoin";
-  if (renderer === "stocks" && settings?.market === "sp500") return "sp500";
+  if (renderer === "stocks" && Object.hasOwn(markets, settings?.market))
+    return settings.market === "symbol"
+      ? "symbol:" + settings.symbol
+      : settings.market;
   return null;
 }
 export function createPlacement(def: App): Placement {

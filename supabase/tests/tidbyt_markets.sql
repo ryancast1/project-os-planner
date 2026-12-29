@@ -23,6 +23,18 @@ begin
     raise exception 'Wrong owner';
   exception when insufficient_privilege then null; end;
   perform set_config('request.jwt.claim.sub',owner::text,true);
+  assert tidbyt_private.stock_open('dow','2026-03-08 17:59-04') is null;
+  assert tidbyt_private.stock_open('symbol:ABC','2026-03-08 18:00-04') is null;
+  assert tidbyt_private.stock_open('dow','2026-03-08 18:00-04')='2026-03-08 18:00-04';
+  assert tidbyt_private.stock_open('nasdaq','2026-03-09 09:29-04')='2026-03-08 18:00-04';
+  assert tidbyt_private.stock_open('sp500','2026-03-09 09:30-04')='2026-03-09 09:30-04';
+  perform public.tidbyt_market('market-check','symbol:MSFT');
+  perform public.tidbyt_market('market-check','symbol:../');
+  assert (select count(*) from tidbyt_private.market_feed where device='market-check')=3;
+  select request_id into strict source_id from tidbyt_private.market_feed where device='market-check' and source='symbol:MSFT';
+  assert public.tidbyt_market_refresh(source_id,'claim',null)='symbol:MSFT';
+  assert public.tidbyt_market_refresh(source_id,'finish',jsonb_build_object('time',sample->'time',
+    'label','MSFT','night',false,'points','[[570,1]]'::jsonb,'price',101,'pointChange',1,'change',1))='symbol:MSFT';
   plan:=public.tidbyt_frame('market-check');
   assert plan->>'feed'='bitcoin' and plan#>'{definition,quote}'='null'::jsonb;
   select request_id into strict source_id from tidbyt_private.market_feed where device='market-check' and source='bitcoin';
