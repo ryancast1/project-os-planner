@@ -86,6 +86,21 @@ function Simulation({ state }: { state: Rotation }) {
   );
 }
 
+function AppHeader({ onDisplay }: { onDisplay?: () => void }) {
+  return (
+    <header className="top">
+      <Link
+        href="/"
+        className="home-link h-9 w-[60px] rounded-xl border border-white/10 bg-white/5 grid place-items-center text-xs font-semibold text-white/80 hover:text-white hover:bg-white/10 active:scale-[0.97] transition"
+      >
+        Home
+      </Link>
+      <h1>Apps</h1>
+      {onDisplay && <button onClick={onDisplay}>Display</button>}
+    </header>
+  );
+}
+
 function RotationManager({ owner }: { owner: string }) {
   const { state, notice, pending, duration, send, flush } = useDevice(owner);
   const [editor, setEditor] = useState<{
@@ -104,7 +119,13 @@ function RotationManager({ owner }: { owner: string }) {
     document.addEventListener("visibilitychange", hide);
     return () => document.removeEventListener("visibilitychange", hide);
   }, []);
-  if (!state) return <p role="status">{notice.text || "Loading…"}</p>;
+  if (!state)
+    return (
+      <>
+        <AppHeader />
+        <p role="status">{notice.text || "Loading…"}</p>
+      </>
+    );
   const { pins, mutes, expiry, reasons } = state;
   const pinned = pins.map((pin) => state.rows.find((r) => r.id === pin.id)!);
   const ordinary = state.rows.filter((row) => !pinned.includes(row));
@@ -131,10 +152,7 @@ function RotationManager({ owner }: { owner: string }) {
   };
   return (
     <>
-      <div className="top">
-        <h1>Apps</h1>
-        <button onClick={() => open("display")}>Display</button>
-      </div>
+      <AppHeader onDisplay={() => open("display")} />
       <details
         id="health"
         onToggle={(e) => {
@@ -287,8 +305,16 @@ export default function Manager() {
     );
     return () => subscription.unsubscribe();
   }, []);
-  if (owner === undefined) return <p>Checking session…</p>;
   if (!owner)
-    return <Link href="/login?next=/tidbyt">Sign in to manage Tidbyt</Link>;
+    return (
+      <>
+        <AppHeader />
+        {owner === undefined ? (
+          <p>Checking session…</p>
+        ) : (
+          <Link href="/login?next=/tidbyt">Sign in to manage Tidbyt</Link>
+        )}
+      </>
+    );
   return <RotationManager key={owner} owner={owner} />;
 }

@@ -44,7 +44,6 @@
     font-size: 16px;
     margin: 20px 0 10px;
   }
-  .top,
   .toolbar,
   .row-controls,
   .card-actions,
@@ -59,7 +58,14 @@
     margin: 20px 0;
   }
   .top {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    min-height: 44px;
     padding-top: env(safe-area-inset-top);
+  }
+  .top button {
+    justify-self: end;
   }
   button,
   input,
@@ -618,7 +624,7 @@
       width: 23px;
     }
   }
-  a {
+  a:not(.home-link) {
     color: #a9c8ff;
   }
   dialog input[type="checkbox"] {
