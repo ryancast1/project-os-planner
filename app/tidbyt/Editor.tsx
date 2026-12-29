@@ -3,6 +3,9 @@ import Image from "next/image";
 import {
   type App,
   categories,
+  adjustDuration,
+  minSeconds,
+  maxSeconds,
   type Assignment,
   createPlacement,
   markets,
@@ -452,18 +455,53 @@ export function Editor({
               change={(game) => update({ settings: game ? { game } : {} })}
             />
           )}
-          <label>
+          <label htmlFor="app-seconds">
             {nfl ? "Seconds per game" : "Seconds per screen"}
+          </label>
+          <div className="seconds-editor">
             <input
+              id="app-seconds"
               required
               type="number"
               inputMode="numeric"
-              min="5"
-              step="5"
+              min={minSeconds}
+              max={maxSeconds}
+              step={1}
               value={row.seconds || ""}
               onChange={(e) => update({ seconds: Number(e.target.value) })}
+              onKeyDown={(e) => {
+                if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+                  e.preventDefault();
+                  update({
+                    seconds: adjustDuration(
+                      row.seconds,
+                      e.key === "ArrowUp" ? 1 : -1,
+                    ),
+                  });
+                }
+              }}
             />
-          </label>
+            <button
+              type="button"
+              aria-label="Decrease by 5 seconds"
+              disabled={row.seconds <= minSeconds}
+              onClick={() =>
+                update({ seconds: adjustDuration(row.seconds, -1) })
+              }
+            >
+              −
+            </button>
+            <button
+              type="button"
+              aria-label="Increase by 5 seconds"
+              disabled={row.seconds >= maxSeconds}
+              onClick={() =>
+                update({ seconds: adjustDuration(row.seconds, 1) })
+              }
+            >
+              +
+            </button>
+          </div>
           {definition.renderer === "markets" && (
             <p className="hint">
               Monday–Friday ET · 10Y Treasury yield in basis points and WTI oil

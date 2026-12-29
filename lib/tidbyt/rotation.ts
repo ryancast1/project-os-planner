@@ -126,14 +126,18 @@ function checkWindow({ start, end }: WindowET) {
   )
     throw Error("Choose different start and end times.");
 }
+export const minSeconds = 5;
+export const maxSeconds = 86400;
+export function adjustDuration(current: number, direction: 1 | -1) {
+  return Math.max(minSeconds, Math.min(maxSeconds, current + direction * 5));
+}
 export function validateDuration(seconds: number) {
   if (
     !Number.isSafeInteger(seconds) ||
-    seconds < 5 ||
-    seconds > 86400 ||
-    seconds % 5
+    seconds < minSeconds ||
+    seconds > maxSeconds
   )
-    throw Error("Choose 5 to 86,400 seconds in five-second steps.");
+    throw Error("Choose a whole number of seconds from 5 to 86,400.");
 }
 export function validate(row: Placement, def: Definition) {
   if (

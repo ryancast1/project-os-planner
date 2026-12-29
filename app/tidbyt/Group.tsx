@@ -1,6 +1,9 @@
 import { Fragment, useEffect, useRef, useState } from "react";
 import {
   categories,
+  adjustDuration,
+  minSeconds,
+  maxSeconds,
   type Assignment,
   type Category,
   type Placement,
@@ -38,8 +41,8 @@ function Seconds({
     >
       <button
         aria-label={"Decrease " + row.name + " by 5 seconds"}
-        disabled={value <= 5}
-        onClick={() => change(value - 5)}
+        disabled={Number(draft ?? value) <= minSeconds}
+        onClick={() => change(adjustDuration(value, -1))}
       >
         −
       </button>
@@ -48,8 +51,9 @@ function Seconds({
           aria-label={"Duration for " + row.name}
           type="number"
           inputMode="numeric"
-          min={5}
-          step={5}
+          min={minSeconds}
+          max={maxSeconds}
+          step={1}
           value={draft ?? value}
           onChange={(e) => setDraft(e.target.value)}
           onBlur={() => {
@@ -59,6 +63,16 @@ function Seconds({
             }
           }}
           onKeyDown={(e) => {
+            if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+              e.preventDefault();
+              const current = e.currentTarget.valueAsNumber;
+              const next = adjustDuration(
+                Number.isSafeInteger(current) ? current : value,
+                e.key === "ArrowUp" ? 1 : -1,
+              );
+              setDraft(undefined);
+              change(next);
+            }
             if (e.key === "Enter") e.currentTarget.blur();
           }}
         />
@@ -66,7 +80,8 @@ function Seconds({
       </label>
       <button
         aria-label={"Increase " + row.name + " by 5 seconds"}
-        onClick={() => change(value + 5)}
+        disabled={Number(draft ?? value) >= maxSeconds}
+        onClick={() => change(adjustDuration(value, 1))}
       >
         +
       </button>

@@ -30,7 +30,8 @@ begin
     raise exception 'Stale revision accepted';
   exception when serialization_failure then null; end;
   foreach op in array array[
-    jsonb_build_object('type','duration','seconds',jsonb_build_object(a,7)),
+    jsonb_build_object('type','duration','seconds',jsonb_build_object(a,4)),
+    jsonb_build_object('type','duration','seconds',jsonb_build_object(a,86401)),
     '{"type":"display","display":{"brightness":0}}'::jsonb,
     '{"type":"draft","app":"bad","definition":{"name":"Bad","privacy":"private","renderer":"pixels","defaults":{},"frames":[["x"]],"palette":{},"delayMs":500}}'::jsonb,
     jsonb_build_object('type','pin','id',a,'until',1)
@@ -40,13 +41,17 @@ begin
       raise exception 'Invalid command accepted' using errcode='P0004';
     exception when raise_exception then null; end;
   end loop;
-  s:=public.tidbyt_manage('nyc-test',rev,'{"type":"normal"}');
+  s:=public.tidbyt_manage('nyc-test',rev,jsonb_build_object('type','duration','seconds',jsonb_build_object(a,13)));
+  assert s#>>'{rows,0,seconds}'='13';
+  s:=public.tidbyt_manage('nyc-test',rev+1,jsonb_build_object('type','save','row',(s#>'{rows,0}')||'{"seconds":8}'));
+  assert s#>>'{rows,0,seconds}'='8';
+  s:=public.tidbyt_manage('nyc-test',rev+2,'{"type":"normal"}');
   s:=public.tidbyt_manage('nyc-test',(s->>'revision')::int,jsonb_build_object('type','move','pinned',false,'to',1,'id',a));
   assert s#>>'{rows,1,id}'=a;
   s:=public.tidbyt_manage('nyc-test',(s->>'revision')::int,jsonb_build_object('type','pin','id',a,'until',null));
   assert s->'eligible'=jsonb_build_array(a);
   lease:=public.tidbyt_frame('nyc-test');
-  assert lease->>'id'=a;
+  assert lease->>'id'=a and lease->>'dwell'='8';
   assert public.tidbyt_frame('nyc-test')->>'busy'='true';
   s:=public.tidbyt_manage('nyc-test',(s->>'revision')::int,jsonb_build_object('type','pin','id',b,'until',null));
   assert public.tidbyt_frame('nyc-test',null,(lease->>'ticket')::uuid,472)->>'accepted'='false';
