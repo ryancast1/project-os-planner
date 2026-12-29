@@ -75,6 +75,7 @@ export type Definition = {
     | "radar"
     | "rain"
     | "stocks"
+    | "markets"
     | "bitcoin"
     | "pixels"
     | "treasury"
@@ -100,7 +101,7 @@ export type App = Definition & {
   defaultCategory: Category;
 };
 export function marketFeed(renderer: string, settings: Record<string, string>) {
-  if (renderer === "bitcoin") return "bitcoin";
+  if (renderer === "bitcoin" || renderer === "markets") return renderer;
   if (renderer === "stocks" && Object.hasOwn(markets, settings?.market))
     return settings.market === "symbol"
       ? "symbol:" + settings.symbol

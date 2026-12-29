@@ -327,6 +327,12 @@ export function Editor({
                 ? "Private · Live timer"
                 : "No timed entries yet",
             );
+          else if (renderer === "markets")
+            setMessage(
+              marketAt
+                ? "Markets · 10Y / WTI / BTC · Quotes may be delayed"
+                : "Waiting for all three quotes. Preview again shortly.",
+            );
           else if (marketFeed(renderer, s))
             setMessage(
               marketAt
@@ -458,6 +464,13 @@ export function Editor({
               onChange={(e) => update({ seconds: Number(e.target.value) })}
             />
           </label>
+          {definition.renderer === "markets" && (
+            <p className="hint">
+              Monday–Friday ET · 10Y Treasury yield in basis points and WTI oil
+              in percent from the prior close. Bitcoin uses the past 24 hours.
+              Prices in USD.
+            </p>
+          )}
           {definition.renderer === "stocks" && (
             <>
               <label>

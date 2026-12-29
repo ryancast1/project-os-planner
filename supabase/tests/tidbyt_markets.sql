@@ -59,3 +59,34 @@ begin
   assert not has_function_privilege('anon','public.tidbyt_market(text,text)','execute');
 end $$;
 rollback;
+
+begin;
+do $$
+declare
+ d tidbyt_private.devices;
+ placement uuid:=gen_random_uuid();
+ quote jsonb; token uuid;
+begin
+ insert into tidbyt_private.devices(device,owner_id,placements)
+ select 'markets-board',owner_id,jsonb_build_array(jsonb_build_object(
+   'app','markets','id',placement,'seconds',10,'enabled',true,'settings','{}'::jsonb))
+ from tidbyt_private.devices where device='nyc-test' returning * into strict d;
+ perform tidbyt_private.check_settings('markets','{}');
+ assert tidbyt_private.default_category('markets')='Markets';
+ assert tidbyt_private.rotation(d,'2026-12-26 04:59Z')#>>'{eligible,0}'=placement::text;
+ assert tidbyt_private.rotation(d,'2026-12-26 05:00Z')->'eligible'='[]';
+ assert tidbyt_private.rotation(d,'2026-12-28 04:59Z')->'eligible'='[]';
+ assert tidbyt_private.rotation(d,'2026-12-28 05:00Z')#>>'{eligible,0}'=placement::text;
+ insert into tidbyt_private.market_feed(device,source,endpoint,latest,refreshed_at,requested_at)
+ select d.device,s,'https://test.supabase.co/functions/v1/tidbyt-nyc-markets',
+   jsonb_build_object('time',floor(extract(epoch from now())*1000),'price',110,'prices','[100,110]'::jsonb),now(),now()
+ from unnest(array['bitcoin','sp500']) s;
+ quote:=tidbyt_private.market(d.device,'markets',true);
+ assert quote#>>'{bitcoin,prior}'='100' and quote->>'time' is null;
+ select request_id into strict token from tidbyt_private.market_feed where device=d.device and source='oil';
+ assert public.tidbyt_market_refresh(token,'claim',null)='oil';
+ assert public.tidbyt_market_refresh(token,'finish',jsonb_build_object('time',floor(extract(epoch from now())*1000),'price',81,'prior',80))='oil';
+ quote:=tidbyt_private.market(d.device,'markets',false);
+ assert quote#>>'{oil,price}'='81' and quote#>>'{oil,prior}'='80';
+end $$;
+rollback;

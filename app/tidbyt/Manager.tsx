@@ -185,6 +185,10 @@ function RotationManager({ owner }: { owner: string }) {
             )?.renderer;
             const feed = marketFeed(renderer ?? "", row.settings);
             if (!feed) return null;
+            if (feed === "markets")
+              return (
+                <div key={row.id}>{row.name} · Weekdays · 10Y / WTI / BTC</div>
+              );
             const time = state.marketAt?.[feed];
             return (
               <div key={row.id}>

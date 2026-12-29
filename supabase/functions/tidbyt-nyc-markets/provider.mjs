@@ -28,7 +28,10 @@ export async function readMarket(source, request = fetch, now = Date.now()) {
       throw Error("Stale trade");
     return { time, ...selectBitcoin(candles, ticker, now) };
   }
-  const session = sessionFor(source, now / 1000);
+  const session =
+    source === "oil"
+      ? { symbol: "CL=F", night: true }
+      : sessionFor(source, now / 1000);
   async function chart(symbol) {
     for (const host of [
       "query1.finance.yahoo.com",
@@ -41,7 +44,9 @@ export async function readMarket(source, request = fetch, now = Date.now()) {
               host +
               "/v8/finance/chart/" +
               encodeURIComponent(symbol) +
-              "?range=5d&interval=5m&includePrePost=" + session.night,
+              (source === "oil" ? "?range=1d" : "?range=5d") +
+              "&interval=5m&includePrePost=" +
+              session.night,
           )
         ).chart?.result?.[0];
         if (
@@ -58,6 +63,33 @@ export async function readMarket(source, request = fetch, now = Date.now()) {
     throw Error("Market data unavailable");
   }
   const front = await chart(session.symbol);
+  if (source === "oil") {
+    const {
+      regularMarketPrice: price,
+      previousClose: prior,
+      regularMarketTime,
+    } = front.meta;
+    const time = regularMarketTime * 1000;
+    // Allow the trading break and Friday close, but never carry stale quotes into Monday.
+    const wall = new Intl.DateTimeFormat("en-US", {
+      timeZone: "America/New_York",
+      hourCycle: "h23",
+      weekday: "short",
+      hour: "numeric",
+    }).formatToParts(now);
+    const field = (key) => wall.find((p) => p.type === key)?.value;
+    const hour = Number(field("hour"));
+    const closed = hour === 17 || (field("weekday") === "Fri" && hour >= 17);
+    if (
+      ![price, prior, time].every(Number.isFinite) ||
+      price <= 0 ||
+      prior <= 0 ||
+      time > now + 60000 ||
+      time < now - (closed ? 8 * 3600000 : 90 * 60000)
+    )
+      throw Error("Missing or stale WTI quote");
+    return { time, price, prior };
+  }
   const symbol = contract(front.meta);
   if (session.night && /^ES[HMUZ]\d{2}\.CME$/.test(symbol)) {
     try {
