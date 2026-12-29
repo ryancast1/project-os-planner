@@ -28,7 +28,7 @@ The private `radar` app takes string settings `{"zoom":"34","loop":"5"}`. Widths
 
 ## 72 St Subway
 
-The private `subway` app uses empty settings. It reads the [MTA N/Q/R/W feed](https://api.mta.info/) on demand, selecting only Q03N and Q03S on Second Avenue. Downtown appears first, then Uptown for equal time. Each page shows the first two distinct arrivals with at least eight whole minutes remaining when the page starts. Each train has its own route disk. A dash means no qualifying arrival. The server shares the feed for up to 20 seconds and skips the app if it cannot obtain data within a minute of the feed timestamp. The screen itself never contacts the MTA.
+The private `subway` app uses empty settings. It reads the [MTA N/Q/R/W feed](https://api.mta.info/) on demand, selecting only Q03N and Q03S on Second Avenue. Downtown appears first, then Uptown for equal time. Each page shows the first two distinct arrivals with at least ten whole minutes remaining when the page starts. Each train has its own route disk. A dash means no qualifying arrival. The server shares the feed for up to 20 seconds and skips the app if it cannot obtain data within a minute of the feed timestamp. The screen itself never contacts the MTA.
 
 ## Night mode and status
 

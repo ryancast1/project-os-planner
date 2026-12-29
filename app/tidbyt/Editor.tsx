@@ -417,8 +417,8 @@ export function Editor({
               72 St &amp; Second Ave · Downtown first, then Uptown for equal
               time
               <br />
-              Next two trains each way, 8 minutes or more away. A dash means no
-              matching arrival.
+              Next two trains each way, at least 10 minutes away. A dash means
+              no matching arrival.
             </p>
           )}
           {definition.renderer === "radar" && (
