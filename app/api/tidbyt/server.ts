@@ -1,3 +1,5 @@
+import { unstable_cache } from "next/cache";
+import { createRadar, download } from "@/lib/tidbyt/radar/history.mjs";
 import { football } from "@/lib/tidbyt/nfl/playback.mjs";
 import { createClient } from "@supabase/supabase-js";
 import {
@@ -10,6 +12,11 @@ import {
   type Placement,
   type Definition,
 } from "@/lib/tidbyt/rotation";
+
+// Only immutable public tiles enter the shared cache, never a device response.
+const radar = createRadar(
+  unstable_cache(download, ["ues-radar-z7-v1"], { revalidate: 3 * 3600 }),
+);
 
 export const headers = {
   "Cache-Control": "private, no-store",
@@ -34,6 +41,11 @@ export async function render(
   if (!row) return encodeFrames([new Uint8Array(6144)]);
   if (!definition) throw Error("Unknown app.");
   validate(row, definition);
+  if (definition.renderer === "radar")
+    return radar({
+      zoom: row.settings.zoom,
+      loop: String(Math.min(row.seconds, Number(row.settings.loop))),
+    });
   if (
     definition.renderer === "nfl" ||
     definition.renderer === "nfl-probability"

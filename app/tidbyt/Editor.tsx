@@ -5,6 +5,8 @@ import {
   createPlacement,
   markets,
   marketFeed,
+  radarZoom,
+  radarLoop,
   validate,
   type Command,
   type Display,
@@ -200,6 +202,11 @@ export function Editor({
     setError(false);
     setRow({ ...row, ...change });
   }
+  function changeRadar(key: "zoom" | "loop", value: string) {
+    const settings = { ...s, [key]: value };
+    update({ settings });
+    void act("preview", 0, { ...row, settings });
+  }
   function stock(market: string, symbol: string) {
     update({
       settings: { market, symbol },
@@ -209,6 +216,7 @@ export function Editor({
   async function act(
     kind: "preview" | "save" | "copy" | "remove" | "mute" | "pin",
     minutes = 0,
+    previewRow = row,
   ) {
     request.current?.abort();
     setError(false);
@@ -217,11 +225,11 @@ export function Editor({
     request.current = controller;
     try {
       if (kind === "preview" || kind === "save" || kind === "copy")
-        validate(row, definition);
+        validate(previewRow, definition);
       if (kind === "preview") {
         setMessage("Rendering…");
         const { image, rainAt, marketAt, dataAt, timer } = await renderPreview(
-          row,
+          previewRow,
           controller.signal,
           definition.version,
         );
@@ -249,6 +257,8 @@ export function Editor({
             );
           else if (renderer === "nfl" || renderer === "nfl-probability")
             setMessage("NFL · ESPN");
+          else if (renderer === "radar")
+            setMessage("Times in New York · Cyan marks the latest frame");
           else if (renderer === "pixels") setMessage("64 × 32 WebP");
           else if (renderer === "rain" && s.sample === "Live")
             setMessage(
@@ -375,6 +385,56 @@ export function Editor({
                   />
                 </label>
               )}
+            </>
+          )}
+          {definition.renderer === "radar" && (
+            <>
+              <div className="form-pair">
+                <label>
+                  Map width
+                  <select
+                    value={s.zoom}
+                    onChange={(e) => changeRadar("zoom", e.target.value)}
+                  >
+                    {radarZoom.map((width) => (
+                      <option value={width} key={width}>
+                        {width} miles
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Loop length
+                  <select
+                    value={s.loop}
+                    onChange={(e) => changeRadar("loop", e.target.value)}
+                  >
+                    {radarLoop.map((seconds) => (
+                      <option value={seconds} key={seconds}>
+                        {seconds} seconds
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+              <p className="hint">
+                Upper East Side · Past 2 hours · 10-minute steps
+                <br />
+                {Number(s.loop) > row.seconds && (
+                  <>
+                    Loop shortened to fit screen time.
+                    <br />
+                  </>
+                )}
+                Weather data by{" "}
+                <a
+                  href="https://www.rainviewer.com/"
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  RainViewer
+                </a>
+              </p>
             </>
           )}
           {definition.renderer === "rain" && (

@@ -49,6 +49,8 @@ export type Command =
   | { type: "display"; display: Display }
   | { type: "normal" };
 
+export const radarZoom = ["24", "34", "65"];
+export const radarLoop = ["5", "10"];
 export const markets: Record<string, string> = {
   dow: "Dow",
   sp500: "S&P 500",
@@ -59,6 +61,7 @@ export const tidbytDevice = "nyc-test";
 export type Definition = {
   name: string;
   renderer:
+    | "radar"
     | "rain"
     | "stocks"
     | "bitcoin"
@@ -137,6 +140,11 @@ export function validate(row: Placement, def: Definition) {
     !Object.keys(def.defaults).every((k) => typeof s[k] === "string")
   )
     throw Error("Invalid app settings.");
+  if (
+    def.renderer === "radar" &&
+    (!radarZoom.includes(s.zoom) || !radarLoop.includes(s.loop))
+  )
+    throw Error("Choose a radar width and loop duration.");
   if (
     def.renderer === "rain" &&
     (!["Live", "Wet", "Dry"].includes(s.sample) ||

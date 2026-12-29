@@ -74,7 +74,11 @@ export function createDelivery(
         )
           return null;
         try {
-          image = await timedRender(render, plan, signal, timeoutMs);
+          // The initial two-hour radar history can require 13 public tiles.
+          // Leave room for confirmation within the existing device lease.
+          const budget =
+            plan.definition?.renderer === "radar" ? 4800 : timeoutMs;
+          image = await timedRender(render, plan, signal, budget);
           if (!image.byteLength || image.byteLength > 450000)
             throw Error("Invalid image size");
         } catch {

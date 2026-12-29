@@ -8,3 +8,12 @@ The signed-in manager at `/tidbyt` uses the same account as the rest of Project 
 - For the owner workflow, read `tidbyt_private.phone_guide()` with an authorized database connection. Use revision-checked commands for edits. Preview, review and publish are separate operations. Restoring a release preserves placement settings.
 - The GET endpoint uses a separate revocable bearer. POST simulation uses the owner's login and an independent cursor. A successful response only confirms delivery from the server.
 - Verify `node --test lib/tidbyt/*.test.mjs` and `npm run build` before deployment. SQL tests in `supabase/tests/tidbyt*.sql` are for disposable databases with synthetic data only. After deployment check unauthenticated denial, the management route and the physical screen's advancing playback counter without exposing a key.
+
+## NYC Radar
+
+The private `radar` app takes string settings `{"zoom":"34","loop":"5"}`. Widths are 24, 34 or 65 miles. Loops are 5 or 10 seconds, shortened for a five-second placement. The clock uses New York time. Cyan marks the newest image.
+
+- [RainViewer](https://www.rainviewer.com/api.html) supplies up to 13 historical tiles at 10-minute intervals. Keep the visible attribution in the editor. These are observations, without forecast interpolation.
+- The timeline is checked on demand. The server shares time-specific public tiles between widths, keeps the last good loop through short outages, and skips radar after 30 minutes without a recent frame. No scheduled worker or new database feed is needed.
+- The map uses centered 512px Web Mercator tiles at z7. The fixed center is a neighborhood reference point. If it changes, regenerate the matching Census land masks and change the tile cache key. Each mask stores five land-coverage levels sampled over a 64 by 32 grid.
+- The timeline, colors, projection and animation tests run with the other Tidbyt tests. Verify the latest timestamp and motion on the screen after changes to upstream tiles or encoding.
