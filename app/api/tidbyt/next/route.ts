@@ -46,7 +46,8 @@ async function deliver(request: Request, simulation: boolean) {
         const rpc = db
           .rpc("tidbyt_frame", { ...params, ticket, image_bytes })
           .abortSignal(signal);
-        if (nflSeconds !== undefined)
+        if (nflSeconds === 0) rpc.setHeader("x-tidbyt-idle", "true");
+        else if (nflSeconds !== undefined)
           rpc.setHeader("x-tidbyt-nfl-seconds", String(nflSeconds));
         const { data, error } = await rpc;
         return error ? null : data;

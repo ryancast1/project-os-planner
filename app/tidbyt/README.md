@@ -19,7 +19,7 @@ Use `{"type":"categoryMute","category":"Weather","muted":true}` to pause a whole
 
 ## NYC Radar
 
-The private `radar` app takes string settings `{"zoom":"34","loop":"5"}`. Widths are 24, 34 or 65 miles. Loops are 5 or 10 seconds, shortened for a five-second placement. The clock uses New York time. Cyan marks the newest image.
+The private `radar` app takes string settings `{"zoom":"34","loop":"5"}`. Optional `"wetOnly":"true"` skips dry loops for three minutes. The selected zoom includes rain and snow across the full history, before the timestamp and location marker are drawn. Omit this field for unconditional playback. Widths are 24, 34 or 65 miles. Loops are 5 or 10 seconds, shortened for a five-second placement. The clock uses New York time. Cyan marks the newest image.
 
 - [RainViewer](https://www.rainviewer.com/api.html) supplies up to 13 historical tiles at 10-minute intervals. Keep the visible attribution in the editor. These are observations, without forecast interpolation.
 - The timeline is checked on demand. The server shares time-specific public tiles between widths, keeps the last good loop through short outages, and skips radar after 30 minutes without a recent frame. No scheduled worker or new database feed is needed.

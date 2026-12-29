@@ -66,7 +66,9 @@ export function createDelivery(
 ) {
   const cache = new Map<string, Uint8Array>();
   return async function deliver({ signal, select, finish, render }: Delivery) {
-    // One fresh selection can recover from a bad render or an edit in flight.
+    // Idle apps are normal. Allow radar and probability to skip consecutively
+    // without consuming the fallback for a failed render or an edit in flight.
+    let idleSkips = 0;
     for (let attempt = 0; attempt < 2; attempt++) {
       signal.throwIfAborted();
       const available = new Map(cache);
@@ -95,7 +97,8 @@ export function createDelivery(
           if (result === null) {
             signal.throwIfAborted();
             const idle = await finish(plan.ticket, 0, 0);
-            if (!idle?.skipped) return null;
+            if (!idle?.skipped || ++idleSkips > 4) return null;
+            attempt--;
             continue;
           }
           if (result instanceof Uint8Array) image = result;

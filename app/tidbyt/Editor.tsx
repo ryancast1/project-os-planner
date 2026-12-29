@@ -278,8 +278,9 @@ export function Editor({
     setError(false);
     setRow({ ...row, ...change });
   }
-  function changeRadar(key: "zoom" | "loop", value: string) {
+  function changeRadar(key: "zoom" | "loop" | "wetOnly", value: string) {
     const settings = { ...s, [key]: value };
+    if (key === "wetOnly" && !value) delete settings.wetOnly;
     update({ settings });
     void act("preview", 0, { ...row, settings });
   }
@@ -311,7 +312,12 @@ export function Editor({
         );
         if (!controller.signal.aborted) {
           if (!preview) {
-            setMessage("No matching live game. This turn will be skipped.");
+            setFrame(undefined);
+            setMessage(
+              definition.renderer === "radar"
+                ? "No precipitation in this loop. Radar will skip this turn."
+                : "No matching live game. This turn will be skipped.",
+            );
             return;
           }
           const { image, rainAt, marketAt, dataAt, timer } = preview;
@@ -583,7 +589,24 @@ export function Editor({
                   </select>
                 </label>
               </div>
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={s.wetOnly === "true"}
+                  onChange={(e) =>
+                    changeRadar("wetOnly", e.target.checked ? "true" : "")
+                  }
+                />
+                Only show when precipitation is visible
+              </label>
               <p className="hint">
+                {s.wetOnly === "true" && (
+                  <>
+                    One pixel of rain or snow in any frame at this zoom is
+                    enough.
+                    <br />
+                  </>
+                )}
                 Upper East Side · Past 2 hours · 10-minute steps
                 <br />
                 {Number(s.loop) > row.seconds && (

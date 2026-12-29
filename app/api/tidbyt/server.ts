@@ -62,6 +62,7 @@ export async function render(
   if (definition.renderer === "radar")
     return radar({
       zoom: row.settings.zoom,
+      wetOnly: row.settings.wetOnly === "true",
       loop: String(Math.min(row.seconds, Number(row.settings.loop))),
     });
   if (
