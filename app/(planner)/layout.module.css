@@ -1,0 +1,13 @@
+.viewport {
+  height: calc(100dvh - 66px - env(safe-area-inset-bottom));
+  overflow: hidden;
+}
+
+/* Follow the rendered view so Week, rotation and route changes restore the tabs. */
+.viewport:has(main[data-day-view]) {
+  height: 100dvh;
+}
+
+.viewport:has(main[data-day-view]) + nav {
+  display: none;
+}

@@ -1,0 +1,93 @@
+.credit a {
+  display: flex;
+  align-items: center;
+  min-height: 36px;
+  padding-inline: 4px;
+  opacity: .7;
+}
+
+.credit a:is(:hover, :focus-visible) { opacity: 1; }
+
+.tracking {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: clamp(4px, .65vw, 8px);
+  margin-top: 12px;
+  container-type: inline-size;
+}
+
+/* Separate pull logging from the daily habit buttons. */
+.tracking > button:nth-of-type(2) {
+  position: relative;
+  margin-right: 8px;
+}
+.tracking > button:nth-of-type(2)::after {
+  content: "";
+  position: absolute;
+  right: calc(-5px - clamp(2px, .325vw, 4px));
+  width: 1px;
+  height: 55%;
+  background: #525252;
+}
+
+@container (max-width: 245px) {
+  .tracking > :is(button, [aria-label]) {
+    font-size: 10px;
+    letter-spacing: 0;
+  }
+}
+
+/* The board's two row wrappers use display: contents in this view.
+   Only the selected card occupies the left column. */
+.split {
+  display: grid;
+  height: 100%;
+  color: #f5f5f5;
+  background: #0a0a0a;
+  grid-template-columns: minmax(245px, 36%) minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 8px 12px;
+  padding: max(4px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
+    max(10px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  overflow: hidden;
+}
+
+.split [data-selected] {
+  grid-area: 2 / 1;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  min-height: 0;
+  overscroll-behavior: contain;
+}
+
+.split [data-selected] > * {
+  flex-shrink: 0;
+}
+
+@media (max-height: 500px) {
+  .split {
+    gap: 4px 8px;
+    padding-bottom: max(5px, env(safe-area-inset-bottom));
+  }
+  .split [data-selected] {
+    padding: 10px;
+  }
+}
+
+@media (min-width: 768px) {
+  .laterDay {
+    padding: 12px;
+  }
+}
+
+/* Keep the larger touch targets on tablets and phones. */
+@media (min-width: 768px) and (pointer: fine) {
+  .drawer [data-drag-item-id] {
+    padding-block: 4px;
+  }
+  .drawer input {
+    min-width: 0;
+  }
+}

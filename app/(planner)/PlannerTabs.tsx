@@ -2,9 +2,13 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { createContext, useState, type ReactNode } from "react";
 import clsx from "clsx";
 
-export default function PlannerTabs() {
+export const PlannerTabSlot = createContext<HTMLDivElement | null>(null);
+
+export default function PlannerTabs({ children }: { children: ReactNode }) {
+  const [slot, setSlot] = useState<HTMLDivElement | null>(null);
   const pathname = usePathname();
 
   const tabs = [
@@ -12,13 +16,12 @@ export default function PlannerTabs() {
     { href: "/planner", label: "Planner" },
     { href: "/goals", label: "Goals" },
     { href: "/habits", label: "Habits" },
-    { href: "/weather", label: "Weather" },
     { href: "/calendar", label: "Calendar" },
   ] as const;
 
   const [homeTab, ...otherTabs] = tabs;
 
-  return (
+  const navigation = (
     <nav
       className={clsx(
         "fixed inset-x-0 bottom-0 z-[80] border-t border-neutral-800 bg-neutral-950/95",
@@ -26,7 +29,7 @@ export default function PlannerTabs() {
       )}
       aria-label="Planner tabs"
     >
-      <div className="mx-auto grid max-w-6xl grid-cols-[0.85fr_12px_repeat(5,1fr)] items-stretch gap-1 px-3 pb-[calc(env(safe-area-inset-bottom)+10px)] pt-1">
+      <div className="mx-auto grid max-w-6xl grid-flow-col grid-cols-[0.85fr_12px_repeat(4,1fr)] items-stretch gap-1 px-3 pb-[calc(env(safe-area-inset-bottom)+10px)] pt-1">
         {/* Home */}
         {(() => {
           const active = pathname === homeTab.href;
@@ -78,7 +81,15 @@ export default function PlannerTabs() {
             </Link>
           );
         })}
+        <div ref={setSlot} className="self-center empty:hidden" />
       </div>
     </nav>
+  );
+
+  return (
+    <PlannerTabSlot.Provider value={slot}>
+      {children}
+      {navigation}
+    </PlannerTabSlot.Provider>
   );
 }

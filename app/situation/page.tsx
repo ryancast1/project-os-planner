@@ -283,7 +283,7 @@ export default function SituationDashboard() {
   if (!userId) {
     return (
       <main className="min-h-dvh bg-gradient-to-b from-black to-zinc-950 text-white flex flex-col items-center justify-center px-6 gap-4">
-        <h1 className="text-2xl font-bold">Situation</h1>
+        <h1 className="text-2xl font-bold">Terminal</h1>
         <p className="text-white/50 text-center max-w-sm">
           Sign in to save and sync your market watchlist across devices.
         </p>

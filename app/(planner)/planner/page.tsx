@@ -1,19 +1,22 @@
 "use client";
 
-import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
+import { PlannerTabSlot } from "../PlannerTabs";
 import { supabase } from "@/lib/supabaseClient";
 import { localTrackingTime, trichLogFields } from "@/lib/localTrackingTime";
 import { useTrackingDay } from "@/lib/useTrackingDay";
 import { movePlanSchedule, planClockTime, planEndDate, planScheduleFields, resizePlanEnd } from "@/lib/planSchedule";
 import DayScheduleView, { type DayScheduleItem } from "@/components/DayScheduleView";
-import DayDetail from "../weather/DayDetail";
-import Attribution from "../weather/Attribution";
-import { useForecast } from "../weather/useForecast";
+import DayDetail from "@/app/weather/DayDetail";
+import Attribution from "@/app/weather/Attribution";
+import { useForecast } from "@/app/weather/useForecast";
 import { condition } from "@/lib/weather";
 import { forecastDay, plannerDate, tripsOnDate } from "@/lib/weatherTrips";
 import { NotesButton, NotesModal } from "@/components/DayNotes";
 import TaskDivider from "@/components/TaskDivider";
+import styles from "./planner.module.css";
 import { hasTaskDivider, setTaskDivider, taskNoteText } from "@/lib/taskNotes";
 
 type WindowKind = "workweek" | "weekend";
@@ -182,6 +185,10 @@ function fmtDayLabel(d: Date, index: number) {
   if (index === 0) return "Today";
   if (index === 1) return "Tomorrow";
   return d.toLocaleDateString(undefined, { weekday: "long" });
+}
+
+function shortDate(d: Date) {
+  return d.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
 }
 
 function fmtMonthDay(d: Date) {
@@ -1858,6 +1865,7 @@ function AddSheet({
 }
 
 export default function PlannerPage() {
+  const tabSlot = useContext(PlannerTabSlot);
   const { forecast, failed: weatherFailed, retry: retryWeather } = useForecast();
   const [weatherDay, setWeatherDay] = useState<string | null>(null);
   const weatherDates = useMemo(() => forecast?.daily.time.map((_, i) => plannerDate(forecastDay(forecast, i))) ?? [], [forecast]);
@@ -1908,6 +1916,8 @@ export default function PlannerPage() {
   const [dayNotes, setDayNotes] = useState<Record<string, string>>({});
   const noteWriteVersion = useRef(0);
   const [notesModalDate, setNotesModalDate] = useState<string | null>(null);
+  const [collapsedDays, setCollapsedDays] = useState<Record<string, boolean>>({});
+  const [landscape, setLandscape] = useState(false);
   const [scheduleViewDate, setScheduleViewDate] = useState<string | null>(null);
   const [scheduleItems, setScheduleItems] = useState<DayScheduleItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -1934,21 +1944,30 @@ export default function PlannerPage() {
   const [isTouchDragging, setIsTouchDragging] = useState(false);
   const touchDragContextRef = useRef<{ type: "task" | "focus" | "content" | "dayContent"; context: { date?: string; window?: string; contentTab?: string }; itemType?: "item" | "session" } | null>(null);
 
+  useEffect(() => {
+    const orientation = window.matchMedia("(orientation: landscape)");
+    const sync = () => setLandscape(orientation.matches);
+    sync();
+    orientation.addEventListener("change", sync);
+    return () => orientation.removeEventListener("change", sync);
+  }, []);
+
   // Fetch schedule items when schedule view opens
   useEffect(() => {
     if (!scheduleViewDate) {
       setScheduleItems([]);
       return;
     }
+    const controller = new AbortController();
     supabase
       .from('day_schedule_items')
       .select('*')
       .eq('scheduled_date', scheduleViewDate)
+      .abortSignal(controller.signal)
       .then(({ data, error }) => {
-        if (!error && data) {
-          setScheduleItems(data);
-        }
+        if (!controller.signal.aborted && !error && data) setScheduleItems(data);
       });
+    return () => controller.abort();
   }, [scheduleViewDate]);
 
   // CRUD functions for schedule items
@@ -3153,6 +3172,8 @@ setMovieItems(
 
     previousDayRangeStartRef.current = dayRangeStart;
     setOpenDayIso(dayRangeStart);
+    setCollapsedDays({});
+    setScheduleViewDate(null);
     fetchAll().then(() => cleanupOverdueOneOffs());
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [authReady, dayRangeStart]);
@@ -4620,25 +4641,141 @@ setMovieItems(
     setEditOpen(false);
   }
 
+  function renderDayTasks(iso: string, compact = false, reorderable = true) {
+    const all = tasksByDay[iso] ?? [];
+    if (!all.length) return null;
+    const open = all.filter(t => t.status !== "done");
+    const done = all.length - open.length;
+    const collapsed = done > 0 && !!collapsedDays[iso];
+    const visible = collapsed ? open : all;
+    return (
+      <div className={compact ? "mt-2" : "mt-3"}>
+        {done > 0 && (
+          <div className={clsx("mb-1 flex items-center justify-between font-semibold", compact ? "text-xs" : "text-sm")}>
+            <span>{open.length} open</span>
+            <button
+              type="button"
+              aria-expanded={!collapsed}
+              aria-label={`${collapsed ? "Show" : "Hide"} ${done} completed tasks for ${iso}`}
+              className="flex min-h-8 items-center gap-1.5 rounded-md text-emerald-300 hover:text-emerald-200"
+              onClick={() => setCollapsedDays(prev => ({ ...prev, [iso]: !prev[iso] }))}
+            >
+              <svg aria-hidden="true" className="size-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6">
+                <circle cx="10" cy="10" r="8" /><path d="m6 10 3 3 5-6" />
+              </svg>
+              {done} done
+              <svg aria-hidden="true" className={clsx("size-4", !collapsed && "rotate-180")} viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6">
+                <path d="m5 8 5 5 5-5" />
+              </svg>
+            </button>
+          </div>
+        )}
+        {visible.length > 0 && (
+          <div className="overflow-hidden rounded-xl border border-neutral-800 bg-neutral-950/20">
+            {visible.map((t, index) => (
+              <TaskRow
+                key={t.id}
+                compact={compact}
+                task={t}
+                divider={taskDivider(t, index)}
+                moveTargets={moveTargets}
+                onMove={(id, v) => moveItem("task", id, v)}
+                onToggleDone={toggleTaskDone}
+                onEdit={(t) => openEdit("task", t)}
+                showDragHandle={reorderable}
+                isDragging={draggedItemId === t.id}
+                isDropTarget={dropTargetId === t.id && draggedItemId !== t.id}
+                dropPosition={dropTargetId === t.id ? dropPosition : null}
+                onDragStart={(id) => {
+                  setDraggedItemId(id);
+                  setDraggedItemType("task");
+                }}
+                onDragEnd={() => {
+                  setDraggedItemId(null);
+                  setDraggedItemType(null);
+                  setDropTargetId(null);
+                  setDropPosition(null);
+                }}
+                onDragOver={(e) => {
+                  if (!reorderable) return;
+                  e.preventDefault();
+                  setDropTargetId(t.id);
+                  const rect = e.currentTarget.getBoundingClientRect();
+                  const midpoint = rect.top + rect.height / 2;
+                  setDropPosition(e.clientY < midpoint ? "above" : "below");
+                }}
+                onDrop={() => {
+                  if (reorderable && draggedItemId && draggedItemType === "task" && dropPosition) {
+                    reorderItems("task", draggedItemId, t.id, { date: iso }, dropPosition);
+                  }
+                }}
+                onTouchDragStart={(id) => {
+                  setDraggedItemId(id);
+                  setDraggedItemType("task");
+                  setIsTouchDragging(true);
+                  touchDragContextRef.current = { type: "task", context: { date: iso } };
+                }}
+              />
+            ))}
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  const splitDate = landscape && authReady ? scheduleViewDate : null;
+  const credit = forecast?.appleAttribution ? (
+    <div className={styles.credit}><Attribution forecast={forecast} compact /></div>
+  ) : null;
+  const creditInTabs = isMdUp || landscape;
+  const dayCredit = splitDate && credit && (
+    <footer className="order-last mt-auto flex justify-center pt-2">{credit}</footer>
+  );
+
+  function closeSchedule() {
+    setScheduleViewDate(null);
+    setScheduleItems([]);
+  }
+
   return (
-    <main className="h-full w-full max-w-full overflow-y-auto px-4 pt-2 pb-[calc(100px+env(safe-area-inset-bottom))] sm:mx-auto sm:max-w-[1600px] lg:px-6 md:overflow-hidden md:flex md:flex-col md:pb-3">
+    <main data-day-view={splitDate || undefined} className={splitDate ? styles.split :
+      clsx("mx-auto h-full w-full max-w-[1600px] overflow-y-auto px-4 pt-2 md:overflow-hidden md:flex md:flex-col md:pb-3 lg:px-6",
+        credit && !creditInTabs ? "pb-3" : "pb-[calc(100px+env(safe-area-inset-bottom))]")
+    }>
+      {splitDate && (
+        <header className="col-span-2 grid grid-cols-[1fr_auto_1fr] items-center">
+          <button type="button" onClick={closeSchedule} className="flex min-h-10 items-center gap-1 justify-self-start font-semibold text-emerald-300">
+            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <path d="m15 5-7 7 7 7" />
+            </svg>
+            Week
+          </button>
+          <h1 className="text-sm font-semibold sm:text-base">
+            {fromISODate(splitDate).toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}
+          </h1>
+          <button type="button" aria-label="Add to selected day" onClick={() => setAddDefaultDate(splitDate)}
+            className="size-10 justify-self-end text-2xl text-neutral-300 hover:text-white">+</button>
+        </header>
+      )}
       {!authChecked ? (
         <div className="mt-3 text-sm text-neutral-400">Loading…</div>
       ) : !authReady ? (
         <div className="mt-3 text-sm text-neutral-400">Redirecting…</div>
-      ) : loading ? (
+      ) : loading && !splitDate ? (
         <div className="mt-3 text-sm text-neutral-400">Loading…</div>
       ) : (
         <>
-          <div className="mt-0 grid min-w-0 gap-3 md:flex-shrink md:min-h-0 md:grid-cols-3 md:grid-rows-2 md:flex-[0_0_65%] md:items-stretch lg:gap-4">
+          <div className={splitDate ? "contents" : "grid min-w-0 gap-2 md:min-h-0 md:grid-cols-3 md:grid-rows-2 md:flex-[0_0_69%] md:gap-3 lg:grid-cols-[1.1fr_1fr_1fr]"}>
             {/* Parking + Content stacked (right column on desktop) */}
             <section
               className={clsx(
                 "order-1 min-w-0 rounded-2xl border border-neutral-800 bg-neutral-900 shadow-sm md:order-none md:col-start-3 md:row-start-1 md:h-full md:overflow-y-auto md:overscroll-contain",
-                parkingOpen ? "px-3 pt-2 pb-3" : "p-2"
+                styles.drawer,
+                splitDate && "hidden",
+                parkingOpen ? "px-3 pt-2 pb-3" : "max-md:border-0 max-md:bg-transparent max-md:shadow-none md:p-2"
               )}
             >
-              <div className="flex min-w-0 gap-1.5 overflow-x-auto">
+              <div className="flex min-w-0 gap-1.5 overflow-x-auto max-md:[&>button]:min-h-8">
                 {([
                   ["thisWeek", `This Week (${drawerLists.thisWeek.task.length + drawerLists.thisWeek.plan.length + drawerLists.thisWeek.focus.length + drawerLists.thisWeek.content.length + drawerLists.thisWeek.session.length})`],
                   ["thisWeekend", `This Weekend (${drawerLists.thisWeekend.task.length + drawerLists.thisWeekend.plan.length + drawerLists.thisWeekend.focus.length + drawerLists.thisWeekend.content.length + drawerLists.thisWeekend.session.length})`],
@@ -4915,15 +5052,17 @@ setMovieItems(
               )}
             </section>
 
-            {/* Content */}
             {/* Content (stacked below parking on desktop) */}
             <section
-  className={clsx(
-    "order-2 min-w-0 rounded-2xl border border-neutral-800 bg-neutral-900 shadow-sm md:order-none md:col-start-3 md:row-start-2 md:h-full md:overflow-y-auto md:overscroll-contain",
-    contentOpen ? "px-3 pt-2 pb-3" : "p-2"
-  )}
->
-<div className="flex min-w-0 gap-1.5 overflow-x-auto">                {([
+              className={clsx(
+                "order-2 min-w-0 rounded-2xl border border-neutral-800 bg-neutral-900 shadow-sm md:order-none md:col-start-3 md:row-start-2 md:h-full md:overflow-y-auto md:overscroll-contain",
+                styles.drawer,
+                splitDate && "hidden",
+                contentOpen ? "px-3 pt-2 pb-3" : "max-md:border-0 max-md:bg-transparent max-md:shadow-none md:p-2"
+              )}
+            >
+              <div className="flex min-w-0 gap-1.5 overflow-x-auto max-md:[&>button]:min-h-8">
+                {([
                   ["movies", "Movies"],
                   ["cook", "Cook"],
                   ["watch", "Watch"],
@@ -5115,20 +5254,23 @@ setMovieItems(
 
             {/* Today */}
             <section
+              hidden={!!splitDate && splitDate !== todayIso}
+              data-selected={splitDate === todayIso || undefined}
               className={clsx(
                 "order-2 min-w-0 rounded-2xl border border-neutral-800 p-4 shadow-sm md:order-none md:col-start-1 md:row-start-1 md:row-span-2 md:h-full md:overflow-y-auto md:overscroll-contain",
                 (days[0].getDay() === 0 || days[0].getDay() === 6 || (plansByDay[todayIso] ?? []).some((p) => p.day_off)) ? "bg-neutral-800" : "bg-neutral-900"
               )}
             >
-            <div className="flex items-start justify-between gap-2">
+            <div>
               <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() => setScheduleViewDate(todayIso)}
-                  className="shrink-0 text-left"
+                  disabled={!!splitDate}
+                  className="mr-auto flex flex-wrap items-baseline gap-x-3 text-left"
                 >
-                  <div className="text-lg font-semibold">Today</div>
-                  <div className="mt-0.5 text-xs text-neutral-400">{fmtMonthDay(days[0])}</div>
+                  <span className="text-xl font-bold">Today</span>
+                  <span className="text-xs text-neutral-400">{shortDate(days[0])}</span>
                 </button>
                 <NotesButton
                   hasNotes={!!dayNotes[toISODate(days[0])]}
@@ -5137,8 +5279,8 @@ setMovieItems(
                 {weatherButton(todayIso)}
               </div>
 
-    {/* Habit chips (Today only) */}
-              <div className="relative flex flex-1 flex-wrap justify-end gap-1">
+              {/* Habit chips (Today only) */}
+              <div className={styles.tracking}>
                 {trichFeedback && (
                   <div
                     key={trichFeedback.token}
@@ -5159,7 +5301,7 @@ setMovieItems(
                     aria-label={`Log ${label} pull`}
                     title={`Log ${label} pull`}
                     className={clsx(
-                      "grid h-9 min-w-[34px] shrink-0 place-items-center rounded-xl border px-2 text-xs font-semibold tracking-wide sm:px-3",
+                      "grid h-9 min-w-0 flex-1 place-items-center rounded-xl border text-xs font-semibold tracking-wide",
                       count === 0
                         ? "border-emerald-400/70 bg-emerald-300 text-neutral-900"
                         : "border-neutral-800 bg-neutral-950 text-neutral-200"
@@ -5179,7 +5321,7 @@ setMovieItems(
                       <div
                         key={h.id}
                         className={clsx(
-                          "grid h-9 min-w-[34px] place-items-center rounded-xl border px-2 text-xs font-semibold tracking-wide sm:px-3",
+                          "grid h-9 min-w-0 flex-1 place-items-center rounded-xl border text-xs font-semibold tracking-wide",
                           done
                             ? "border-emerald-400/70 bg-emerald-300 text-neutral-900"
                             : "border-neutral-800 bg-neutral-950 text-neutral-200"
@@ -5202,7 +5344,7 @@ setMovieItems(
                       }}
                       onClick={() => toggleHabitDone(h.id)}
                       className={clsx(
-                        "grid h-9 min-w-[34px] place-items-center rounded-xl border px-2 text-xs font-semibold tracking-wide sm:px-3",
+                        "grid h-9 min-w-0 flex-1 place-items-center rounded-xl border text-xs font-semibold tracking-wide",
                         done
                           ? "border-emerald-400/70 bg-emerald-300 text-neutral-900"
                           : "border-neutral-800 bg-neutral-950 text-neutral-200"
@@ -5218,7 +5360,7 @@ setMovieItems(
             </div>
 
             {/* Inline add */}
-            <div className="mt-3 group">
+            <div className={clsx("mt-3 group", splitDate && "order-last")}>
               <div className={clsx("mb-2 gap-2", activeInlineAddKey === `day:${todayIso}` ? "flex" : "hidden group-focus-within:flex")}>
                 {([
                   ["task", "Task"],
@@ -5371,51 +5513,7 @@ setMovieItems(
                   </div>
                 </div>
               )}
-              <div className="mt-2 overflow-hidden rounded-xl border border-neutral-800 bg-neutral-950/20">
-                {(tasksByDay[todayIso] ?? []).map((t, index) => (
-                  <TaskRow
-                    key={t.id}
-                    task={t}
-                    divider={taskDivider(t, index)}
-                    moveTargets={moveTargets}
-                    onMove={(id, v) => moveItem("task", id, v)}
-                    onToggleDone={toggleTaskDone}
-                    onEdit={(t) => openEdit("task", t)}
-                    showDragHandle={true}
-                    isDragging={draggedItemId === t.id}
-                    isDropTarget={dropTargetId === t.id && draggedItemId !== t.id}
-                    dropPosition={dropTargetId === t.id ? dropPosition : null}
-                    onDragStart={(id) => {
-                      setDraggedItemId(id);
-                      setDraggedItemType("task");
-                    }}
-                    onDragEnd={() => {
-                      setDraggedItemId(null);
-                      setDraggedItemType(null);
-                      setDropTargetId(null);
-                      setDropPosition(null);
-                    }}
-                    onDragOver={(e) => {
-                      e.preventDefault();
-                      setDropTargetId(t.id);
-                      const rect = e.currentTarget.getBoundingClientRect();
-                      const midpoint = rect.top + rect.height / 2;
-                      setDropPosition(e.clientY < midpoint ? "above" : "below");
-                    }}
-                    onDrop={() => {
-                      if (draggedItemId && draggedItemType === "task" && dropPosition) {
-                        reorderItems("task", draggedItemId, t.id, { date: todayIso }, dropPosition);
-                      }
-                    }}
-                    onTouchDragStart={(id) => {
-                      setDraggedItemId(id);
-                      setDraggedItemType("task");
-                      setIsTouchDragging(true);
-                      touchDragContextRef.current = { type: "task", context: { date: todayIso } };
-                    }}
-                  />
-                ))}
-              </div>
+              {renderDayTasks(todayIso)}
             </div>
 
             {/* Content section (scheduled one-offs and sessions) */}
@@ -5541,6 +5639,7 @@ setMovieItems(
                 </div>
               </div>
             )}
+              {splitDate === todayIso && dayCredit}
             </section>
 
             {/* Tomorrow */}
@@ -5548,27 +5647,29 @@ setMovieItems(
               const tomorrowDay = days[1];
               const tomorrowIso = toISODate(tomorrowDay);
               const tomorrowPlans = plansByDay[tomorrowIso] ?? [];
-              const tomorrowTasks = tasksByDay[tomorrowIso] ?? [];
               const tomorrowFocus = focusesByDay[tomorrowIso] ?? [];
               const tomorrowIsWeekend = tomorrowDay.getDay() === 0 || tomorrowDay.getDay() === 6;
               const tomorrowIsDayOff = tomorrowPlans.some((p) => p.day_off);
 
               return (
                 <section
+                  hidden={!!splitDate && splitDate !== tomorrowIso}
+                  data-selected={splitDate === tomorrowIso || undefined}
                   className={clsx(
                     "order-3 min-w-0 rounded-2xl border border-neutral-800 p-4 shadow-sm md:order-none md:col-start-2 md:row-start-1 md:row-span-2 md:h-full md:overflow-y-auto md:overscroll-contain",
                     (tomorrowIsWeekend || tomorrowIsDayOff) ? "bg-neutral-800" : "bg-neutral-900"
                   )}
                 >
                   <div className="flex items-start justify-between gap-2">
-                    <div className="flex items-center gap-2">
+                    <div className="flex w-full items-center gap-2">
                       <button
                         type="button"
                         onClick={() => setScheduleViewDate(tomorrowIso)}
-                        className="shrink-0 text-left"
+                        disabled={!!splitDate}
+                        className="mr-auto text-left"
                       >
                         <div className="text-lg font-semibold">Tomorrow</div>
-                        <div className="mt-0.5 text-xs text-neutral-400">{fmtMonthDay(tomorrowDay)}</div>
+                        <div className="mt-0.5 text-xs text-neutral-400">{shortDate(tomorrowDay)}</div>
                       </button>
                       <NotesButton
                         hasNotes={!!dayNotes[tomorrowIso]}
@@ -5579,7 +5680,7 @@ setMovieItems(
                   </div>
 
                   {/* Inline add */}
-                  <div className="mt-3 group">
+                  <div className={clsx("mt-3 group", splitDate && "order-last")}>
                     <div className={clsx("mb-2 gap-2", activeInlineAddKey === `day:${tomorrowIso}` ? "flex" : "hidden group-focus-within:flex")}>
                       {([
                         ["task", "Task"],
@@ -5718,54 +5819,7 @@ setMovieItems(
                     </div>
                   ) : null}
 
-                  {/* Tasks */}
-                  <div className="mt-4">
-                    <div className="mt-2 overflow-hidden rounded-xl border border-neutral-800 bg-neutral-950/20">
-                      {tomorrowTasks.map((t, index) => (
-                        <TaskRow
-                          key={t.id}
-                          task={t}
-                          divider={taskDivider(t, index)}
-                          moveTargets={moveTargets}
-                          onMove={(id, v) => moveItem("task", id, v)}
-                          onToggleDone={toggleTaskDone}
-                          onEdit={(t) => openEdit("task", t)}
-                          showDragHandle={true}
-                          isDragging={draggedItemId === t.id}
-                          isDropTarget={dropTargetId === t.id && draggedItemId !== t.id}
-                          dropPosition={dropTargetId === t.id ? dropPosition : null}
-                          onDragStart={(id) => {
-                            setDraggedItemId(id);
-                            setDraggedItemType("task");
-                          }}
-                          onDragEnd={() => {
-                            setDraggedItemId(null);
-                            setDraggedItemType(null);
-                            setDropTargetId(null);
-                            setDropPosition(null);
-                          }}
-                          onDragOver={(e) => {
-                            e.preventDefault();
-                            setDropTargetId(t.id);
-                            const rect = e.currentTarget.getBoundingClientRect();
-                            const midpoint = rect.top + rect.height / 2;
-                            setDropPosition(e.clientY < midpoint ? "above" : "below");
-                          }}
-                          onDrop={() => {
-                            if (draggedItemId && draggedItemType === "task" && dropPosition) {
-                              reorderItems("task", draggedItemId, t.id, { date: tomorrowIso }, dropPosition);
-                            }
-                          }}
-                          onTouchDragStart={(id) => {
-                            setDraggedItemId(id);
-                            setDraggedItemType("task");
-                            setIsTouchDragging(true);
-                            touchDragContextRef.current = { type: "task", context: { date: tomorrowIso } };
-                          }}
-                        />
-                      ))}
-                    </div>
-                  </div>
+                  {renderDayTasks(tomorrowIso)}
 
                   {/* Content section (scheduled one-offs and sessions) */}
                   {(unifiedContentByDay[tomorrowIso] ?? []).length > 0 && (
@@ -5888,42 +5942,45 @@ setMovieItems(
                       </div>
                     </div>
                   )}
+                  {splitDate === tomorrowIso && dayCredit}
                 </section>
               );
             })()}
           </div>
 
           {/* Next 5 days */}
-          <div className="mt-3 flex flex-col gap-3 md:flex-[1_1_0%] md:min-h-0 md:overflow-hidden md:flex-row md:flex-nowrap md:items-stretch lg:gap-4">
+          <div className={splitDate ? "contents" : "mt-3 flex flex-col gap-3 md:flex-[1_1_0%] md:min-h-0 md:overflow-hidden md:flex-row md:flex-nowrap md:items-stretch"}>
             {days.slice(2).map((d, i) => {
               const iso = toISODate(d);
               const label = fmtDayLabel(d, i + 2);
-              const isOpen = openDayIso === iso;
+              const isOpen = openDayIso === iso || splitDate === iso;
+              const compact = isMdUp && !splitDate;
               const isAnotherOpen = Boolean(bottomOpenIso && bottomOpenIso !== iso);
 
               const isWeekend = d.getDay() === 0 || d.getDay() === 6;
-              const prevDay = days[i + 1]; // i+1 because we sliced from index 2
-              const afterSunday = prevDay.getDay() === 0;
 
               const dayPlans = plansByDay[iso] ?? [];
-              const dayTasks = tasksByDay[iso] ?? [];
               const dayFocus = focusesByDay[iso] ?? [];
 
               return (
                 <Fragment key={iso}>
                   <section
+                    hidden={!!splitDate && splitDate !== iso}
+                    data-selected={splitDate === iso || undefined}
                     className={clsx(
                       "rounded-2xl border border-neutral-800 p-4 shadow-sm md:min-w-0 md:overflow-y-auto md:h-full",
+                      !splitDate && styles.laterDay,
                       // Flex sizing on desktop/iPad: open card grows, others shrink slightly
                       isOpen ? "md:flex-[2]" : isAnotherOpen ? "md:flex-[0.85]" : "md:flex-1",
                       (isWeekend || dayPlans.some((p) => p.day_off)) ? "bg-neutral-800" : "bg-neutral-900"
                     )}
                   >
                   <div className="flex w-full items-center justify-between">
-                    <div className="flex items-center gap-2">
+                    <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
                       <button
+                        disabled={!!splitDate}
                         onClick={() => setScheduleViewDate(iso)}
-                        className="text-left"
+                        className="mr-auto text-left"
                       >
                         <div className="font-semibold">{label}</div>
                         <div className="mt-0.5 text-xs text-neutral-400">
@@ -5937,11 +5994,14 @@ setMovieItems(
                       {weatherButton(iso)}
                     </div>
                     <button
+                      hidden={!!splitDate}
+                      aria-label={isOpen ? `Collapse ${label}` : `Expand ${label}`}
+                      aria-expanded={isOpen}
                       onClick={() => {
                         ensureDayDraft(iso);
                         setOpenDayIso((cur) => (cur === iso ? null : iso));
                       }}
-                      className="text-sm text-neutral-400"
+                      className="min-h-8 min-w-5 shrink-0 text-sm text-neutral-400"
                     >
                       {isOpen ? "–" : "+"}
                     </button>
@@ -5949,7 +6009,7 @@ setMovieItems(
 
                   {isOpen ? (
                     <>
-                      <div className="mt-3 group">
+                      <div className={clsx("mt-3 group", splitDate && "order-last")}>
                         <div className={clsx("mb-2 gap-2", activeInlineAddKey === `day:${iso}` ? "flex" : "hidden group-focus-within:flex")}>
                           {([
                             ["task", "Task"],
@@ -6036,7 +6096,7 @@ setMovieItems(
 
                       {/* Plans */}
                       <PlanBand
-                        compact={isMdUp}
+                        compact={compact}
                         items={dayPlans}
                         moveTargets={moveTargets}
                         onMove={(id, v) => moveItem("plan", id, v)}
@@ -6047,13 +6107,13 @@ setMovieItems(
                       {dayFocus.length ? (
                         <div
                           className={clsx(
-                            isMdUp ? "mt-2" : "mt-3",
+                            compact ? "mt-2" : "mt-3",
                             "overflow-hidden rounded-xl border border-neutral-800 bg-neutral-950/20"
                           )}
                         >
                           {dayFocus.map((f) => (
                             <FocusRow
-                              compact={isMdUp}
+                              compact={compact}
                               key={f.id}
                               focus={f}
                               moveTargets={moveTargets}
@@ -6096,54 +6156,7 @@ setMovieItems(
                         </div>
                       ) : null}
 
-                      <div className="mt-4">
-                        <div className="mt-2 overflow-hidden rounded-xl border border-neutral-800 bg-neutral-950/20">
-                          {dayTasks.map((t, index) => (
-                            <TaskRow
-                              compact={isMdUp}
-                              key={t.id}
-                              task={t}
-                              divider={taskDivider(t, index)}
-                              moveTargets={moveTargets}
-                              onMove={(id, v) => moveItem("task", id, v)}
-                              onToggleDone={toggleTaskDone}
-                              onEdit={(t) => openEdit("task", t)}
-                              showDragHandle={true}
-                              isDragging={draggedItemId === t.id}
-                              isDropTarget={dropTargetId === t.id && draggedItemId !== t.id}
-                              dropPosition={dropTargetId === t.id ? dropPosition : null}
-                              onDragStart={(id) => {
-                                setDraggedItemId(id);
-                                setDraggedItemType("task");
-                              }}
-                              onDragEnd={() => {
-                                setDraggedItemId(null);
-                                setDraggedItemType(null);
-                                setDropTargetId(null);
-                                setDropPosition(null);
-                              }}
-                              onDragOver={(e) => {
-                                e.preventDefault();
-                                setDropTargetId(t.id);
-                                const rect = e.currentTarget.getBoundingClientRect();
-                                const midpoint = rect.top + rect.height / 2;
-                                setDropPosition(e.clientY < midpoint ? "above" : "below");
-                              }}
-                              onDrop={() => {
-                                if (draggedItemId && draggedItemType === "task" && dropPosition) {
-                                  reorderItems("task", draggedItemId, t.id, { date: iso }, dropPosition);
-                                }
-                              }}
-                              onTouchDragStart={(id) => {
-                                setDraggedItemId(id);
-                                setDraggedItemType("task");
-                                setIsTouchDragging(true);
-                                touchDragContextRef.current = { type: "task", context: { date: iso } };
-                              }}
-                            />
-                          ))}
-                        </div>
-                      </div>
+                      {renderDayTasks(iso, compact)}
 
                       {/* Content section (scheduled one-offs and sessions) */}
                       {(unifiedContentByDay[iso] ?? []).length > 0 && (
@@ -6156,7 +6169,7 @@ setMovieItems(
                                   key={`content-${entry.item.id}`}
                                   itemId={entry.item.id}
                                   contentType="item"
-                                  compact={isMdUp}
+                                  compact={compact}
                                   title={entry.item.title}
                                   isDone={entry.item.status === "done"}
                                   onToggleDone={() => toggleScheduledContentDone(entry.item.id)}
@@ -6205,7 +6218,7 @@ setMovieItems(
                                   key={`session-${entry.session.id}`}
                                   itemId={entry.session.id}
                                   contentType="session"
-                                  compact={isMdUp}
+                                  compact={compact}
                                   title={getSessionTitle(entry.session)}
                                   isDone={entry.session.status === "done"}
                                   onToggleDone={() => toggleContentSessionDone(entry.session.id)}
@@ -6296,21 +6309,7 @@ setMovieItems(
                         </div>
                       ) : null}
 
-                      {/* Tasks */}
-                      <div className={clsx("mt-3", "overflow-hidden rounded-xl border border-neutral-800 bg-neutral-950/20")}>
-                        {dayTasks.map((t, index) => (
-                          <TaskRow
-                            compact
-                            key={t.id}
-                            task={t}
-                            divider={taskDivider(t, index)}
-                            moveTargets={moveTargets}
-                            onMove={(id, v) => moveItem("task", id, v)}
-                            onToggleDone={toggleTaskDone}
-                            onEdit={(t) => openEdit("task", t)}
-                          />
-                        ))}
-                      </div>
+                      {renderDayTasks(iso, true, false)}
 
                       {/* Content section (collapsed view) */}
                       {((scheduledContentByDay[iso] ?? []).length > 0 || (contentSessionsByDay[iso] ?? []).length > 0) && (
@@ -6340,11 +6339,16 @@ setMovieItems(
                       )}
                     </>
                   )}
+                    {splitDate === iso && dayCredit}
                   </section>
                 </Fragment>
               );
             })}
           </div>
+          {!splitDate && credit && (creditInTabs
+            ? tabSlot && createPortal(credit, tabSlot)
+            : <footer className="flex min-h-16 items-center justify-center">{credit}</footer>
+          )}
         </>
       )}
 
@@ -6356,6 +6360,7 @@ setMovieItems(
         </div>
       )}
       <button
+        hidden={!!splitDate}
         onClick={() => setAddDefaultDate(toISODate(plannerTodayDate()))}
         className="fixed bottom-[calc(72px+env(safe-area-inset-bottom))] right-4 z-[55] h-12 w-12 rounded-full border border-neutral-800 bg-neutral-100 text-xl font-semibold text-neutral-900 shadow-lg active:scale-[0.98]"
         aria-label="Add"
@@ -6385,7 +6390,6 @@ setMovieItems(
         onArchiveFocus={archiveEditedFocus}
       />
 
-      {forecast?.appleAttribution && <footer className="text-center"><Attribution forecast={forecast} /></footer>}
       {forecast && weatherIndex >= 0 && <DayDetail planner forecast={forecast} day={weatherIndex}
         today={weatherDates.indexOf(plannerDate(forecast.current.time))}
         onSelect={time => setWeatherDay(weatherDates[forecast.daily.time.indexOf(time)])}
@@ -6415,9 +6419,10 @@ setMovieItems(
           if (scheduleViewDate === toISODate(days[1])) return 'Tomorrow';
           return fmtDayLabel(fromISODate(scheduleViewDate), days.findIndex(d => toISODate(d) === scheduleViewDate));
         })()}
-        items={scheduleItems}
+        items={scheduleItems.filter(item => item.scheduled_date === scheduleViewDate)}
         plans={plans}
-        onClose={() => { setScheduleViewDate(null); setScheduleItems([]); }}
+        docked={!!splitDate}
+        onClose={closeSchedule}
         onCreateItem={createScheduleItem}
         onUpdateItem={updateScheduleItem}
         onDeleteItem={deleteScheduleItem}

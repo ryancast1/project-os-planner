@@ -3,18 +3,18 @@
   color: #f3f6fa;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   font-variant-numeric: tabular-nums;
-  min-height: 100dvh;
-  padding: max(1rem, env(safe-area-inset-top)) 16px max(2rem, env(safe-area-inset-bottom));
+  height: 100%;
+  overflow-y: auto;
+  padding: max(8px, env(safe-area-inset-top)) 16px 2rem;
   --muted: #9faabc;
   --border: #28313c;
 }
 .wrap { max-width: 980px; margin: auto; }
-.home nav { font-size: 14px; color: var(--muted); }
 .home button { cursor: pointer; transition: background .16s, border-color .16s; }
 .home :focus-visible { outline: 2px solid white; outline-offset: 3px; }
 .refresh { display: grid; place-items: center; width: 36px; height: 36px; border: 1px solid var(--border); border-radius: 50%; }
 .refresh:hover { color: white; }
-.status { font-size: 12px; }
+.status { font-size: 12px; color: var(--muted); }
 .status::before, .caption i { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #62d7b3; margin-right: 6px; vertical-align: 1px; }
 .status[data-stale="true"]::before { background: #ffbb75; }
 .segment { display: flex; border: 1px solid var(--border); border-radius: 12px; padding: 3px; background: #0d1118; }

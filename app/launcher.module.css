@@ -1,0 +1,126 @@
+.launcher {
+  --icon: min(17.7vw, 10svh, 88px);
+  --column: min(23.25vw, 125px);
+  --row-gap: clamp(14px, 4.5svh, 54px);
+  min-height: 100svh;
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: max(16px, env(safe-area-inset-top)) 0 max(6svh, env(safe-area-inset-bottom));
+  background: #090a0a;
+  color: #fafafa;
+  font-family: -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+}
+
+.content h1 {
+  display: flex;
+  align-items: baseline;
+  gap: 0.2em;
+  margin: 0 0 clamp(20px, 5svh, 60px) calc((var(--column) - var(--icon)) / 2);
+  font-size: clamp(28px, 9.5vw, 44px);
+  line-height: 1.15;
+  font-weight: 700;
+  letter-spacing: -0.035em;
+}
+
+.content h1::after {
+  content: "";
+  width: 0.19em;
+  height: 0.19em;
+  border-radius: 50%;
+  background: #59dfae;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(4, var(--column));
+  row-gap: var(--row-gap);
+}
+
+.app {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(5px, 1svh, 10px);
+  border-radius: 12px;
+  font-size: clamp(12px, 3.75vw, 16px);
+  line-height: 1.25;
+  font-weight: 500;
+  letter-spacing: -0.015em;
+}
+
+.app:focus-visible {
+  outline: 2px solid #59dfae;
+  outline-offset: 3px;
+}
+
+.icon {
+  position: relative;
+  width: var(--icon);
+  height: var(--icon);
+  overflow: hidden;
+  border-radius: 20%;
+  background: #191919;
+  transition: transform 140ms ease;
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .app:hover .icon { transform: scale(1.05); }
+}
+
+.app:active .icon { transform: scale(0.96); }
+
+.calendar {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  height: 100%;
+  background: #fff;
+  color: #090909;
+  font-size: calc(var(--icon) * 0.56);
+  font-weight: 500;
+  line-height: 1.05;
+  letter-spacing: -0.04em;
+}
+
+.calendar span {
+  font-size: calc(var(--icon) * 0.21);
+  font-weight: 700;
+  color: #c63c34;
+  letter-spacing: 0;
+  text-transform: uppercase;
+}
+
+@media (orientation: landscape) {
+  .launcher {
+    --icon: min(10.5svh, 106px);
+    --column: min(22vw, 19svh, 164px);
+    --row-gap: min(4svh, 48px);
+  }
+
+  .content h1 {
+    font-size: min(5.5svh, 48px);
+  }
+
+  .app { font-size: clamp(13px, 2svh, 18px); }
+}
+
+@media (orientation: landscape) and (max-height: 500px) {
+  .launcher {
+    --icon: clamp(28px, 19svh - 25px, 62px);
+    --column: min(22vw, 115px);
+    --row-gap: 2.5svh;
+    padding-block: max(6px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-bottom));
+  }
+
+  .content h1 {
+    font-size: min(6.5svh, 26px);
+    margin-bottom: 3svh;
+  }
+
+  .app {
+    gap: 3px;
+    font-size: 12px;
+  }
+}

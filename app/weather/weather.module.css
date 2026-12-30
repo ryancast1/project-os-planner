@@ -4,7 +4,7 @@
   font-variant-numeric: tabular-nums;
 }
 .sky[data-night="true"] { background: linear-gradient(160deg,#101d39,#283d65 60%,#605b74); }
-.wrap { max-width: 780px; margin: auto; padding: 28px clamp(12px,3vw,32px) 42px; }
+.wrap { max-width: 780px; margin: auto; padding: max(8px, env(safe-area-inset-top)) 16px 42px; }
 .hero { text-align: center; padding: 12px 0 26px; font-size: 17px; }
 .hero p, .card h2 { font-size: 12px; font-weight: 650; letter-spacing: .09em; text-transform: uppercase; color: #e3edfc; }
 .hero h1 { font-size: clamp(32px,6vw,46px); letter-spacing: -.045em; line-height: 1.2; }
@@ -28,7 +28,7 @@
 .track i,.track b { position: absolute; border-radius: inherit; height: 100%; min-width: 3px; }
 .track b { width: 8px; height: 8px; top: -1px; transform: translateX(-50%); background: white; box-shadow: 0 0 0 2px #435675; }
 .wrap footer { text-align: center; font-size: 12px; }
-.wrap a,.status button { text-decoration: underline; }
+.wrap footer a,.status button { text-decoration: underline; }
 .day:hover { background: #ffffff0d; }
 
 .dayName { min-width: 0; }

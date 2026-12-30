@@ -137,19 +137,22 @@ function ScheduleBlock({
 }
 
 export default function DayScheduleView({
-  date, dateLabel, items, plans, layer, onClose, onCreateItem, onUpdateItem, onDeleteItem, onUpdatePlanTime,
+  date, dateLabel, items, plans, layer, docked = false, onClose, onCreateItem, onUpdateItem, onDeleteItem, onUpdatePlanTime,
 }: {
   date: string;
   dateLabel: string;
   items: DayScheduleItem[];
   plans: SchedulePlan[];
   layer: string;
+  docked?: boolean;
   onClose: () => void;
   onCreateItem: (item: TimeFields) => Promise<void>;
   onUpdateItem: (id: string, updates: Partial<DayScheduleItem>) => Promise<void>;
   onDeleteItem: (id: string) => Promise<void>;
   onUpdatePlanTime: (id: string, end: string) => Promise<void>;
 }) {
+  const [expanded, setExpanded] = useState(false);
+  const sideBySide = docked && !expanded;
   const gridRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<Drag | null>(null);
   const holdTimer = useRef<number | undefined>(undefined);
@@ -393,16 +396,30 @@ export default function DayScheduleView({
   }
 
   return (
-    <div className={`fixed inset-0 flex flex-col bg-neutral-950 pb-[env(safe-area-inset-bottom)] [@media(pointer:coarse)]:pb-[max(24px,env(safe-area-inset-bottom))] ${layer}`}>
-      <div className="flex shrink-0 items-center justify-between border-b border-neutral-800 px-4 py-3">
-        <div>
-          <div className="text-lg font-semibold text-neutral-100">{dateLabel}</div>
-          <div className="text-xs text-neutral-400">
-            {new Date(date + "T00:00:00").toLocaleDateString(undefined, { month: "long", day: "numeric" })}
-          </div>
+    <div className={sideBySide
+      ? "col-start-2 row-start-2 flex min-h-0 min-w-0 flex-col rounded-2xl border border-neutral-800 bg-neutral-900 px-2 pb-3 text-neutral-100"
+      : `fixed inset-0 flex flex-col bg-neutral-950 pb-[env(safe-area-inset-bottom)] [@media(pointer:coarse)]:pb-[max(24px,env(safe-area-inset-bottom))] ${layer}`
+    }>
+      {sideBySide ? (
+        <div className="flex shrink-0 items-center justify-between px-1 pb-1">
+          <h2 className="text-lg font-semibold">Schedule</h2>
+          <button type="button" aria-label="Expand schedule" className="grid size-10 place-items-center text-neutral-400 hover:text-white" onClick={() => setExpanded(true)}>
+            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <path d="M4 10V4h6M4 4l6 6m10 4v6h-6m6 0-6-6" />
+            </svg>
+          </button>
         </div>
-        <button aria-label="Close day schedule" onClick={onClose} className="p-2 text-2xl text-neutral-400 hover:text-neutral-200">{"\u00D7"}</button>
-      </div>
+      ) : (
+        <div className="flex shrink-0 items-center justify-between border-b border-neutral-800 px-4 py-3">
+          <div>
+            <div className="text-lg font-semibold text-neutral-100">{dateLabel}</div>
+            <div className="text-xs text-neutral-400">
+              {new Date(date + "T00:00:00").toLocaleDateString(undefined, { month: "long", day: "numeric" })}
+            </div>
+          </div>
+          <button aria-label="Close day schedule" onClick={docked ? () => setExpanded(false) : onClose} className="p-2 text-2xl text-neutral-400 hover:text-neutral-200">{"\u00D7"}</button>
+        </div>
+      )}
       <div
         ref={gridRef}
         className="flex min-h-0 flex-1 touch-none overflow-hidden select-none"

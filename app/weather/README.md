@@ -1,4 +1,4 @@
-# Home
+# Weather · Indoor
 
 The indoor station belongs to one Project OS user. The Home API validates the Supabase session and checks the user ID before contacting Netatmo. It reads measurements on demand. Only encrypted OAuth session data is stored in Supabase.
 

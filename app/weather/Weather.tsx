@@ -6,6 +6,7 @@ import { forecastDay, plannerDate, tripsOnDate } from "@/lib/weatherTrips";
 import { useForecast } from "./useForecast";
 import Attribution from "./Attribution";
 import DayDetail from "./DayDetail";
+import HomeLink from "./HomeLink";
 import s from "./weather.module.css";
 
 const formatter = (options: Intl.DateTimeFormatOptions) =>
@@ -101,7 +102,9 @@ export default function Weather() {
   const current = forecast?.current;
   const [icon, label] = condition(current?.weather_code ?? null, current?.is_day === 1);
   return <main className={s.sky} data-night={current?.is_day === 0}>
-    <div className={s.wrap}><header className={s.hero}>{(!forecast?.currentName || forecast.currentName === weatherLocation.name) && <p>New York City</p>}<h1>{forecast?.currentName ?? weatherLocation.name}</h1>
+    <div className={s.wrap}>
+    <HomeLink />
+    <header className={s.hero}>{(!forecast?.currentName || forecast.currentName === weatherLocation.name) && <p>New York City</p>}<h1>{forecast?.currentName ?? weatherLocation.name}</h1>
       {current && <><div className={s.temp}>{value(current.temperature_2m, "°")}</div>
         <div><span aria-hidden="true">{icon}</span> {label}</div></>}
     </header>

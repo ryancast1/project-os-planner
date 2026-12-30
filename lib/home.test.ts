@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { measurements, historyWindow } from "./home";
-import { chartReadings } from "../app/home/metrics";
+import { chartReadings } from "../app/weather/metrics";
 
 const zone = "America/New_York";
 const time = (iso: string) => Date.parse(iso) / 1000;
