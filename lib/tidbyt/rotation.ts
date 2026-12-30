@@ -71,6 +71,7 @@ export const tidbytDevice = "nyc-test";
 export type Definition = {
   name: string;
   renderer:
+    | "movie-night"
     | "subway"
     | "radar"
     | "rain"
@@ -89,6 +90,7 @@ export type Definition = {
     | "dashboard"
     | "nfl"
     | "nfl-probability";
+  movieTitle?: string | null;
   defaults: Record<string, string>;
   privacy: "private";
   delayMs?: number;

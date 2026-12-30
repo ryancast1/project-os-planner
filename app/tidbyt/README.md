@@ -37,3 +37,7 @@ Display supports `disabled`, `blank` and `clock` on the existing New York schedu
 The screen queues a frame while the previous one plays. Each overnight request covers up to 90 seconds, with local minute changes in one WebP. The scheduler estimates the queued start from the previous dwell and shortens the last turn near wake-up. Allow roughly three minutes for unscheduled changes while connected. A disconnected panel can repeat the last image. The simulator has no prefetch and shows clock pixels at full brightness for readability.
 
 Green indicates recent successful delivery without an active render retry or sync failure. The check-in grace period accounts for both the recent and queued dwell. Prior error counts are historical. Server status cannot verify physical pixels.
+
+## Movie Night
+
+The private `movie-night` renderer has empty settings. It reads the first titled movie linked to a planner session for Today, ordered by the planner's day order and creation time, regardless of watch or completion status. Like the NYC planner, it rolls over at 03:00 Eastern. A day without a movie excludes the placement before pin selection. Titles stay out of the catalog, placement settings and playback log.

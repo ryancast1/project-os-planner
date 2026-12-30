@@ -1,3 +1,4 @@
+import { movieFrames } from "@/lib/tidbyt/renderers/movie.mjs";
 import { unstable_cache } from "next/cache";
 import { nightClock } from "@/lib/tidbyt/night.mjs";
 import { createRadar, download } from "@/lib/tidbyt/radar/history.mjs";
@@ -51,6 +52,11 @@ export async function render(
   if (!row) return encodeFrames([new Uint8Array(6144)]);
   if (!definition) throw Error("Unknown app.");
   validate(row, definition);
+  if (definition.renderer === "movie-night") {
+    if (!definition.movieTitle) return null;
+    const { frames, delay } = movieFrames(definition.movieTitle, row.seconds);
+    return encodeFrames(frames, delay);
+  }
   if (definition.renderer === "subway") {
     // Keep long turns within the encoder's 65,535 ms per-frame limit.
     const half = row.seconds / (2 * Math.ceil(row.seconds / 130));

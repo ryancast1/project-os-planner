@@ -314,9 +314,11 @@ export function Editor({
           if (!preview) {
             setFrame(undefined);
             setMessage(
-              definition.renderer === "radar"
-                ? "No precipitation in this loop. Radar will skip this turn."
-                : "No matching live game. This turn will be skipped.",
+              definition.renderer === "movie-night"
+                ? "No movie scheduled for Today. This turn will be skipped."
+                : definition.renderer === "radar"
+                  ? "No precipitation in this loop. Radar will skip this turn."
+                  : "No matching live game. This turn will be skipped.",
             );
             return;
           }
@@ -350,6 +352,7 @@ export function Editor({
             );
           else if (renderer === "nfl" || renderer === "nfl-probability")
             setMessage("NFL · ESPN · " + preview.seconds + " seconds total");
+          else if (renderer === "movie-night") setMessage("Today · Planner");
           else if (renderer === "subway")
             setMessage("72 St & 2 Av · MTA arrival estimates in minutes");
           else if (renderer === "radar")
@@ -549,6 +552,12 @@ export function Editor({
                 </label>
               )}
             </>
+          )}
+          {definition.renderer === "movie-night" && (
+            <p className="hint">
+              Shows the first movie in Today, including watched movies. Skips
+              days with no movie scheduled.
+            </p>
           )}
           {definition.renderer === "subway" && (
             <p className="hint">
