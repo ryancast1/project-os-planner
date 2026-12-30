@@ -50,8 +50,8 @@ export async function readMarket(source, request = fetch, now = Date.now()) {
           )
         ).chart?.result?.[0];
         if (
-          data?.timestamp?.length &&
-          data.meta.symbol === symbol &&
+          data?.meta?.symbol === symbol &&
+          (source === "oil" ? data.meta.regularMarketPrice > 0 : data.timestamp?.length) &&
           data.meta.previousClose > 0 &&
           data.meta.regularMarketTime > 0
         )
