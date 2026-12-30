@@ -6,17 +6,34 @@ import { dec29, modelFor, remainingRisk, scoreDraft, winPercent } from "./draft"
 const midnight = Date.parse("2027-01-01T05:00:00Z");
 const minute = 60_000;
 
-test("the four slots stay aligned to the clock, including after a preview", () => {
+test("the six evening slots stay aligned to the clock, including after a preview", () => {
   const start = midnight - 240 * minute;
-  const cycle = ["countdown", "progress", "countdown", "draft"];
+  const cycle = ["countdown", "draft", "countdown", "progress", "countdown", "brian"];
   for (let i = 0; i < 236; i++) {
     const now = start + i * minute;
-    assert.equal(displayAt(now).view, cycle[i % 4]);
-    assert.equal(displayAt(now + minute - 1).view, cycle[i % 4]);
+    assert.equal(displayAt(now).view, cycle[i % cycle.length]);
+    assert.equal(displayAt(now + minute - 1).view, cycle[i % cycle.length]);
   }
-  const preview = { minute: start / minute, slot: 3 };
-  assert.equal(displayAt(start + 39_000, preview).view, "draft");
-  assert.equal(displayAt(start + minute, preview).view, "progress");
+  const preview = { minute: start / minute, slot: 5 };
+  assert.equal(displayAt(start + 39_000, preview).view, "brian");
+  assert.equal(displayAt(start + minute, preview).view, "draft");
+});
+
+test("Brian Carroll Day starts at midnight January 2 in New York", () => {
+  const target = midnight + 86400000;
+  const evening = displayAt(midnight - 235 * minute);
+  assert.equal(evening.view, "brian");
+  assert.equal(evening.brianSeconds, 86400 + evening.seconds);
+  assert.equal(displayAt(midnight - 1).brianSeconds, 86401);
+  assert.equal(displayAt(midnight).brianSeconds, 86400);
+  const after = displayAt(midnight + 3 * minute + 10500);
+  assert.equal(after.view, "brian");
+  assert.equal(after.seconds, 190);
+  assert.equal(after.brianSeconds, 86400 - 190);
+  assert.equal(displayAt(target - 1).brianSeconds, 1);
+  assert.equal(displayAt(target).brianSeconds, 0);
+  assert.equal(displayAt(target + 3 * minute).view, "winner");
+  assert.equal(displayAt(target + 365 * minute).view, "draft");
 });
 
 test("the final four minutes are countdown only without a manual cue", () => {
@@ -68,13 +85,14 @@ test("B can cancel, rearm, and interrupt a late countdown but never displace the
   assert.equal(toggleBulletin(midnight + 120_000), midnight + 130_000);
 });
 
-test("midnight starts the count-up, the opening airs once, and the winner returns on odd minutes", () => {
+test("the overnight rotation alternates winner and Brian with the count-up, with one opener", () => {
+  const cycle = ["countdown", "winner", "countdown", "brian"];
   for (const end of [midnight - 2 * 86400000, midnight]) {
     for (let second = 0; second < 6 * 3600; second++) {
       const frame = displayAt(end + second * 1000);
       assert.equal(frame.seconds, second);
       assert.equal(frame.countUp, true);
-      assert.equal(frame.view, Math.floor(second / 60) % 2 === 1 ? "winner" : "countdown");
+      assert.equal(frame.view, cycle[Math.floor(second / 60) % cycle.length]);
       assert.equal(frame.launchMs, second >= 60 && second < 120 ? (second - 60) * 1000 : null);
     }
     assert.equal(displayAt(end + 360 * minute).countUp, false);
@@ -82,7 +100,7 @@ test("midnight starts the count-up, the opening airs once, and the winner return
 });
 
 test("the projection wipe never jumps the outgoing percentage or odds to January", () => {
-  const start = midnight - 239 * minute + 3456;
+  const start = midnight - 237 * minute + 3456;
   const live = displayAt(start);
   assert.equal(live.view, "progress");
   assert.ok(live.progress < 100);

@@ -9,12 +9,42 @@ import DraftNight from "./DraftNight";
 import Projection from "./Projection";
 import styles from "./new-years.module.css";
 
-function TimeUnit({ value, label }: { value: number; label: string }) {
+function TimeUnit({ value, label, digits = 2 }: { value: number; label: string; digits?: number }) {
   return (
     <div className={styles.unit}>
-      <span>{String(value).padStart(2, "0")}</span>
+      <span>{String(value).padStart(digits, "0")}</span>
       <small>{label}</small>
     </div>
+  );
+}
+
+function ClockDigits({ seconds }: { seconds: number }) {
+  const days = Math.floor(seconds / 86400);
+  return (
+    <>
+      {days > 0 && (
+        <>
+          <TimeUnit value={days} label={days === 1 ? "Day" : "Days"} digits={1} />
+          <i />
+        </>
+      )}
+      <TimeUnit value={Math.floor(seconds / 3600) % 24} label="Hours" />
+      <i />
+      <TimeUnit value={Math.floor(seconds / 60) % 60} label="Minutes" />
+      <i />
+      <TimeUnit value={seconds % 60} label="Seconds" />
+    </>
+  );
+}
+
+function BrianCountdown({ seconds, visible }: { seconds: number; visible: boolean }) {
+  return (
+    <section className={styles.brian} aria-hidden={!visible}>
+      <h2>Countdown to Brian Carroll Day</h2>
+      <div className={styles.brianTimer} data-days={seconds >= 86400} role="timer" aria-label="Time until Brian Carroll Day">
+        <ClockDigits seconds={seconds} />
+      </div>
+    </section>
   );
 }
 
@@ -220,14 +250,11 @@ export default function Countdown({ children }: { children: React.ReactNode }) {
       {showClock && children}
       {showClock && seconds !== undefined && (
         <div className={styles.timer} role="timer" aria-label={frame?.countUp ? "Time since midnight in New York" : "Time until midnight in New York"}>
-          <TimeUnit value={Math.floor(seconds / 3600)} label="Hours" />
-          <i />
-          <TimeUnit value={Math.floor(seconds / 60) % 60} label="Minutes" />
-          <i />
-          <TimeUnit value={seconds % 60} label="Seconds" />
+          <ClockDigits seconds={seconds} />
         </div>
       )}
       {frame && <YearProgress percent={frame.progress} visible={frame.view === "progress"} />}
+      {frame && <BrianCountdown seconds={frame.brianSeconds} visible={frame.view === "brian"} />}
       {!midnight && <BallDrop midnightAt={frame?.midnightAt ?? null} />}
       {frame && <DraftNight minute={frame.minute} visible={frame.view === "draft"} />}
       <Projection visible={frame?.view === "winner"} launchMs={frame?.launchMs ?? null} />

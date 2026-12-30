@@ -23,6 +23,7 @@ export function countdownSeconds(time: number, elapsed = secondsIntoDay(time)) {
 // Both New Year's midnights are on Eastern Standard Time.
 const start2026 = Date.parse("2026-01-01T00:00:00-05:00");
 const end2026 = Date.parse("2027-01-01T00:00:00-05:00");
+const brianCarrollDay = Date.parse("2027-01-02T00:00:00-05:00");
 
 export function yearProgress(time: number) {
   // Count completed 0.001% steps so 100.000% never appears before midnight.
@@ -31,8 +32,10 @@ export function yearProgress(time: number) {
   return Math.floor(elapsed / step) / 1000;
 }
 
-const views = ["countdown", "progress", "countdown", "draft"] as const;
+const views = ["countdown", "draft", "countdown", "progress"] as const;
 const overnight = ["countdown", "winner"] as const;
+const eveningWithBrian = [...views, "countdown", "brian"] as const;
+const overnightWithBrian = [...overnight, "countdown", "brian"] as const;
 export type Preview = { minute: number; slot: number };
 export const finalSeconds = 60;
 const bulletinDelay = 10_000;
@@ -67,7 +70,11 @@ export function displayAt(time: number, preview?: Preview, rehearsal?: Rehearsal
   const sinceMidnight = Math.floor(showMs / 1000);
   const countUp = sinceMidnight >= 0 && sinceMidnight < 6 * 3600;
   const seconds = sinceMidnight < 6 * 3600 ? Math.abs(sinceMidnight) : countdownSeconds(time, sinceMidnight);
-  const rotation = countUp ? overnight : views;
+  // This countdown has a fixed target, independent of the nightly reset.
+  const brianSeconds = Math.max(0, Math.ceil((brianCarrollDay - time) / 1000));
+  const rotation = countUp
+    ? (brianSeconds ? overnightWithBrian : overnight)
+    : (brianSeconds ? eveningWithBrian : views);
   const minute = Math.floor(time / 60_000);
   // Each New York hour starts on slot zero. A manual preview lasts only
   // until the next clock minute, even after a background tab wakes up.
@@ -85,7 +92,7 @@ export function displayAt(time: number, preview?: Preview, rehearsal?: Rehearsal
   const handoff = sinceMidnight === 60 && !(rehearsing && rehearsal?.key === "p");
   const midnightAt = sinceMidnight < 60 || handoff ? time - showMs : null;
   return {
-    seconds, countUp, minute, slot, locked, slots: rotation.length, view, launchMs,
+    seconds, brianSeconds, countUp, minute, slot, locked, slots: rotation.length, view, launchMs,
     bulletinAt: inBulletin ? cue : null, returning,
     midnightAt, showMidnight: midnightAt !== null && sinceMidnight >= -finalSeconds,
     rehearsing, progress: yearProgress(time),

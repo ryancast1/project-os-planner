@@ -96,7 +96,7 @@
 .year svg { width: 1.65em; }
 .year svg:last-child { transform: scaleX(-1); }
 
-.timer {
+.timer, .brianTimer {
   --timer-y: 36dvh;
   position: absolute;
   width: 100%;
@@ -138,14 +138,14 @@
   padding-left: 0.39em;
 }
 
-.timer i {
+:is(.timer, .brianTimer) i {
   width: 0.35em;
   display: grid;
   gap: 0.228em;
   justify-content: center;
 }
 
-.timer i::before, .timer i::after {
+:is(.timer, .brianTimer) i::before, :is(.timer, .brianTimer) i::after {
   content: "";
   width: 0.083em;
   aspect-ratio: 1;
@@ -171,7 +171,7 @@
   transition-delay: 0s;
 }
 
-[data-docked="true"] .unit small {
+[data-docked="true"] .timer .unit small {
   opacity: 0;
   transition-delay: 0s;
 }
@@ -189,9 +189,49 @@
   transition: transform 900ms var(--motion) 75ms;
 }
 
-[data-returning="true"] .unit small {
+[data-returning="true"] .timer .unit small {
   transition-delay: 600ms;
 }
+
+.brian {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(2dvh);
+  transition: opacity 300ms ease, transform 400ms ease;
+}
+
+.brian[aria-hidden="false"] {
+  opacity: 1;
+  transform: translateY(0);
+  transition: opacity 600ms ease 570ms, transform 850ms var(--motion) 450ms;
+}
+
+.brian h2 {
+  position: absolute;
+  top: 21%;
+  width: 100%;
+  transform: translateY(-50%);
+  text-align: center;
+  font-family: "Bodoni 72", Didot, "Times New Roman", serif;
+  font-size: min(4.6vw, 7.8dvh);
+  letter-spacing: 0.035em;
+  color: var(--gold);
+  background: linear-gradient(#fff3c8 20%, #ffdc97 60%, #d79646);
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 0 1.6vmin #ffb04435);
+}
+
+.brianTimer {
+  --timer-y: 39dvh;
+  transform: translateY(-50%);
+  font-size: min(var(--size), 25dvh);
+}
+
+.brianTimer[data-days="true"] { font-size: min(14.5vw, 24dvh); }
+.brianTimer[data-days="true"] .unit:first-child { width: 0.7em; }
 
 .progress {
   position: absolute;
@@ -387,6 +427,8 @@
 }
 
 @media (orientation: portrait) {
+  .brian h2 { top: 25%; font-size: 5.7vw; }
+  .brianTimer[data-days="true"] { font-size: 17vw; }
   .scene { background-size: auto 60%; --size: 21.8vw; }
   .year { --year-y: 20dvh; font-size: 14.6vw; }
   .unit small { font-size: 0.107em; letter-spacing: 0.22em; }
