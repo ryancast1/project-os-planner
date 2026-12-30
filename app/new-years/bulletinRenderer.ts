@@ -196,7 +196,7 @@ export function bulletinRenderer(g: CanvasRenderingContext2D) {
     g.transform(1, 0, -0.12, 1, 0, 0);
     center("CDD NEWS", 0, 0, 62, white, 323, 900);
     g.restore();
-    center("2026 CELEBRITY DEATH DRAFT", 1144, 250, 65, ink, 1120, 800);
+    center("BREAKING NEWS", 1144, 250, 65, ink, 1120, 800);
     box(l, y + 110, r - l, 6, "#d40b2b");
     box(l, y + 116, r - l, 536, gradient(190, 295, 1230, 548, "#083b86", "#042459", "#041636"));
     g.save();
@@ -362,8 +362,6 @@ export function bulletinRenderer(g: CanvasRenderingContext2D) {
     g.save();
     const badgeY = t < headlineAt ? 48 : 971;
     g.globalAlpha = reduceMotion ? 1 : ease(t / 0.32);
-    box(1682, badgeY, 160, 46, "#031028ed");
-    center("PARODY", 1762, badgeY + 24, 26, white, 140, 700);
     g.restore();
   };
 }
