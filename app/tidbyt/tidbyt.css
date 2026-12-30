@@ -75,7 +75,10 @@
     place-items: center;
     border-radius: 6px;
   }
-  .reordering .group-gap::after {
+  .app-group[data-category="Pinned"] .drag-handle {
+    display: none;
+  }
+  .reordering .group-gap[data-slot]::after {
     content: "No category";
     font-size: 12px;
     color: #b9c7db;
@@ -396,6 +399,9 @@
     color: #91b6ff;
   }
   @media (max-width: 650px) {
+    .app-group[data-category="Pinned"] .app-card {
+      grid-template-columns: 0 auto minmax(0, 1fr);
+    }
     main {
       margin: 16px auto;
     }

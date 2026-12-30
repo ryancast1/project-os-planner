@@ -89,7 +89,12 @@ function Seconds({
   );
 }
 
-type Section = { title: string; category?: Category; rows: Placement[] };
+type Section = {
+  slot: number;
+  title: string;
+  category?: Category;
+  rows: Placement[];
+};
 
 export default function AppGroups({
   rows: all,
@@ -108,18 +113,34 @@ export default function AppGroups({
   const drag = useRef<{ row: Placement; origin: HTMLElement } | null>(null);
   const control = useRef(false);
   const scroll = useRef(0);
-  const [collapsed, setCollapsed] = useState<Category[]>([]);
+  const [collapsed, setCollapsed] = useState<string[]>([]);
   useEffect(() => () => cancelAnimationFrame(scroll.current), []);
-  const sections: Section[] = layout.map((title) => {
-    const category = categories.find((c) => c === title);
-    return {
-      title,
-      category,
-      rows: all.filter((r) =>
+  const pinnedRows: Placement[] = [];
+  const sections: Section[] = layout
+    .map((title, slot) => {
+      const category = categories.find((c) => c === title);
+      const rows = all.filter((r) =>
         category ? r.category === category : r.id === title,
-      ),
-    };
-  });
+      );
+      // Collect pins in playback order without changing their saved positions.
+      pinnedRows.push(...rows.filter((r) => pins.includes(r.id)));
+      return {
+        slot,
+        title,
+        category,
+        rows: rows.filter((r) => !pins.includes(r.id)),
+      };
+    })
+    .filter((s) => s.category || s.rows.length);
+  if (pinnedRows.length)
+    sections.unshift({ slot: -1, title: "Pinned", rows: pinnedRows });
+
+  // The scheduler indexes the full category, including temporarily lifted pins.
+  function position(category: Category, id: string, anchor: string) {
+    return all
+      .filter((r) => r.category === category && r.id !== id)
+      .findIndex((r) => r.id === anchor);
+  }
 
   function clear() {
     cancelAnimationFrame(scroll.current);
@@ -153,15 +174,20 @@ export default function AppGroups({
     const section = document
       .elementFromPoint(x, y)
       ?.closest<HTMLElement>("[data-category],[data-slot],[data-standalone]");
-    if (!section || !root.current.contains(section)) return;
+    if (
+      !section ||
+      !root.current.contains(section) ||
+      section.dataset.category === "Pinned"
+    )
+      return;
     const category = section.dataset.category as Category | undefined;
     if (!category) {
       let slot = Number(section.dataset.slot);
       if (section.dataset.standalone !== undefined) {
         const box = section.getBoundingClientRect();
-        slot =
-          Number(section.dataset.standalone) +
-          Number(y >= box.top + box.height / 2);
+        slot = Number(section.dataset.standalone);
+        if (y >= box.top + box.height / 2)
+          slot = sections.find((s) => s.slot > slot)?.slot ?? layout.length;
       }
       const old = layout.indexOf(row.id);
       if (old >= 0 && (slot === old || slot === old + 1)) return;
@@ -192,7 +218,8 @@ export default function AppGroups({
     (others[i] ?? others.at(-1))?.classList.add(
       i < 0 ? "drop-after" : "drop-before",
     );
-    return { category, to };
+    const anchor = (others[i] ?? others.at(-1)!).dataset.id!;
+    return { category, to: position(category, row.id, anchor) + Number(i < 0) };
   }
   function trackTouch(x: number, y: number) {
     cancelAnimationFrame(scroll.current);
@@ -230,20 +257,24 @@ export default function AppGroups({
         drop(e.clientX, e.clientY);
       }}
     >
-      {sections.map(({ title, category, rows }, index) => {
-        if (!category && !rows.length) return null;
-        const closed = category && collapsed.includes(category);
+      {sections.map(({ title, category, rows, slot }, index) => {
+        const heading = slot === -1 ? "Pinned" : category;
+        const closed = heading && collapsed.includes(heading);
         const silenced = category && mutedCategories.includes(category);
         return (
           <Fragment key={title}>
-            <div className="group-gap" data-slot={index} aria-hidden="true" />
+            <div
+              className="group-gap"
+              data-slot={slot >= 0 ? slot : undefined}
+              aria-hidden="true"
+            />
             <section
               className="app-group"
-              data-category={category}
-              data-standalone={!category ? index : undefined}
-              aria-label={!category ? rows[0].name + " · no category" : title}
+              data-category={heading}
+              data-standalone={!heading ? slot : undefined}
+              aria-label={!heading ? rows[0].name + " · no category" : title}
             >
-              {category && (
+              {heading && (
                 <div className="category-heading">
                   <h2>
                     <button
@@ -251,8 +282,8 @@ export default function AppGroups({
                       onClick={() =>
                         setCollapsed((old) =>
                           closed
-                            ? old.filter((c) => c !== category)
-                            : [...old, category],
+                            ? old.filter((c) => c !== heading)
+                            : [...old, heading],
                         )
                       }
                     >
@@ -271,19 +302,23 @@ export default function AppGroups({
                           strokeLinejoin="round"
                         />
                       </svg>
-                      {category} <span>{rows.length}</span>
+                      {heading} <span>{rows.length}</span>
                     </button>
                   </h2>
-                  <button
-                    className="group-mute"
-                    aria-pressed={silenced}
-                    aria-label={
-                      (silenced ? "Unmute " : "Mute ") + category + " category"
-                    }
-                    onClick={() => muteCategory(category, !silenced)}
-                  >
-                    {silenced ? "Unmute group" : "Mute group"}
-                  </button>
+                  {category && (
+                    <button
+                      className="group-mute"
+                      aria-pressed={silenced}
+                      aria-label={
+                        (silenced ? "Unmute " : "Mute ") +
+                        category +
+                        " category"
+                      }
+                      onClick={() => muteCategory(category, !silenced)}
+                    >
+                      {silenced ? "Unmute group" : "Mute group"}
+                    </button>
+                  )}
                 </div>
               )}
               {!closed && !rows.length && (
@@ -306,7 +341,7 @@ export default function AppGroups({
                         "app-card" +
                         (off || paused || !row.enabled ? " off" : "")
                       }
-                      draggable
+                      draggable={!pinned}
                       onPointerDownCapture={(e) => {
                         control.current =
                           !!(e.target as Element).closest(
@@ -314,7 +349,7 @@ export default function AppGroups({
                           ) || e.pointerType !== "mouse";
                       }}
                       onDragStart={(e) => {
-                        if (control.current) {
+                        if (pinned || control.current) {
                           e.preventDefault();
                           return;
                         }
@@ -326,6 +361,7 @@ export default function AppGroups({
                     >
                       <button
                         className="drag-handle"
+                        disabled={pinned}
                         aria-label={"Move " + name + " with up and down arrows"}
                         title="Drag or use ↑ and ↓"
                         onKeyDown={(e) => {
@@ -334,13 +370,29 @@ export default function AppGroups({
                             const step = e.key === "ArrowUp" ? -1 : 1;
                             if (category) {
                               if (rows[i + step])
-                                assign(row, category, i + step);
-                            } else if (sections[index + step])
-                              assign(row, "None", index + step);
+                                assign(
+                                  row,
+                                  category,
+                                  position(
+                                    category,
+                                    row.id,
+                                    rows[i + step].id,
+                                  ) + Number(step > 0),
+                                );
+                            } else {
+                              const neighbor = sections[index + step];
+                              if (neighbor && neighbor.slot >= 0)
+                                assign(row, "None", neighbor.slot);
+                            }
                           }
                         }}
                         onPointerDown={(e) => {
-                          if (e.pointerType === "mouse" || drag.current) return;
+                          if (
+                            pinned ||
+                            e.pointerType === "mouse" ||
+                            drag.current
+                          )
+                            return;
                           e.preventDefault();
                           e.currentTarget.setPointerCapture(e.pointerId);
                           start(row, e.currentTarget.closest("article")!);
@@ -423,11 +475,7 @@ export default function AppGroups({
           </Fragment>
         );
       })}
-      <div
-        className="group-gap"
-        data-slot={sections.length}
-        aria-hidden="true"
-      />
+      <div className="group-gap" data-slot={layout.length} aria-hidden="true" />
     </section>
   );
 }

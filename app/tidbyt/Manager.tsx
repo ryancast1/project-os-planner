@@ -275,7 +275,8 @@ function RotationManager({ owner }: { owner: string }) {
       />
       <p className="hint">
         Drag apps to set playback order. Drop between groups to keep an app
-        separate. Eligible pins play exclusively in list order.
+        separate. Pinned apps keep their playback order and return to their
+        original spots when unpinned.
       </p>
       <p className="hint">
         {!!(pins.length || mutes.length || mutedCategories.length) && (
