@@ -30,7 +30,10 @@ export default function HomePage() {
         <nav aria-label="Apps" className={styles.grid}>
           {apps.map(({ href, title, icon }) => (
             <Link key={href} href={href} className={styles.app}>
-              <span className={styles.icon} aria-hidden="true">
+              <span
+                className={href === "/tidbyt" ? `${styles.icon} ${styles.tidbyt}` : styles.icon}
+                aria-hidden="true"
+              >
                 {icon ? (
                   <Image src={`/icons/${icon}`} alt="" fill sizes="106px" loading="eager" />
                 ) : (

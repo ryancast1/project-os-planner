@@ -70,6 +70,32 @@
 
 .app:active .icon { transform: scale(0.96); }
 
+.tidbyt {
+  background: transparent;
+  border-radius: 0;
+}
+
+.tidbyt::before {
+  content: "";
+  position: absolute;
+  inset: 23.5% 0 22.7%;
+  padding: 3.25%;
+  background:
+    linear-gradient(#070606, #070606) content-box,
+    repeating-linear-gradient(177deg, #3d1f101f 0 1px, transparent 1px 3px),
+    linear-gradient(105deg, #85502e, #b47a4c 24%, #764324 55%, #a36940 82%, #754428);
+  box-shadow: inset 0 1px #ffdcab66, inset 0 -1px #3a1c1299;
+}
+
+/* Crop just inside the original rounded bezel, keeping the entire skyline. */
+.tidbyt img {
+  transform: scale(1.08);
+  clip-path: polygon(
+    10% 28.6%, 90% 28.6%, 93% 32%, 93% 69%,
+    90% 72.2%, 10% 72.2%, 7% 69%, 7% 32%
+  );
+}
+
 .calendar {
   display: flex;
   flex-direction: column;
