@@ -6345,10 +6345,7 @@ setMovieItems(
               );
             })}
           </div>
-          {!splitDate && credit && (creditInTabs
-            ? tabSlot && createPortal(credit, tabSlot)
-            : <footer className="flex min-h-16 items-center justify-center">{credit}</footer>
-          )}
+         
         </>
       )}
 
