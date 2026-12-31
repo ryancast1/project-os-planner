@@ -40,7 +40,7 @@
   mask-image: linear-gradient(#000, #0004 42%, #000 94%);
 }
 
-.tribute[data-last="true"] { animation: disappear 850ms ease 4.15s both; }
+.tribute[data-last="true"] { animation: disappear 850ms ease calc(var(--portrait-time) - 850ms) both; }
 .tribute[data-last="true"] .portrait { animation: appear 460ms ease both; }
 
 .slate, .portrait {
@@ -85,7 +85,7 @@
   padding-left: 0.25em;
 }
 
-.portrait { animation: appear 460ms ease both, disappear 380ms ease 4.62s forwards; }
+.portrait { animation: appear 460ms ease both, disappear 380ms ease calc(var(--portrait-time) - 380ms) forwards; }
 
 /* Fixed archival stills, feathered into the Manhattan skyline at the spine. */
 .photo {

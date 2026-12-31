@@ -2,14 +2,14 @@
 // Keep the recorded scoring ages and pair each pick with a verified local photo.
 // Source links and licenses are in public/new-years/memoriam/credits.txt.
 export const portraits = [
-  { name: "Robert Duvall", age: 95, player: "Stephan", pick: 3 },
+  { name: "Robert Duvall", age: 95, player: "Stephan", pick: 3, keeper: true },
   { name: "Jesse Jackson", age: 84, player: "Stephan", pick: 105 },
   { name: "Lou Holtz", age: 88, player: "Scoot", pick: 49, cropY: 25 },
   { name: "Chuck Norris", age: 85, player: "Brian", pick: 86 },
   { name: "Robert Mueller", age: 81, player: "Bee", pick: 190 },
   { name: "Ted Turner", age: 87, player: "Stephan", pick: 63, cropY: 12 },
   { name: "Barney Frank", age: 85, player: "Scoot", pick: 85, cropY: 12 },
-  { name: "Alan Greenspan", age: 99, player: "Ryan", pick: 5 },
+  { name: "Alan Greenspan", age: 99, player: "Ryan", pick: 5, keeper: true },
   { name: "Clive Davis", age: 93, player: "Thomas", pick: 18, cropY: 25 },
   { name: "Dolly Parton", age: 80, player: "Stephan", pick: 183 },
   { name: "Gloria Steinem", age: 91, player: "Brian", pick: 44 },
@@ -24,12 +24,16 @@ export const portraits = [
   { name: "Clint Eastwood", age: 95, player: "Bee", pick: 10 },
 ];
 
+export function pickLabel(person: (typeof portraits)[number]) {
+  return person.keeper ? `${person.player}'s Keeper` : `No. ${person.pick} overall`;
+}
+
 export function photoPath(name: string) {
   return "/new-years/memoriam/" + name.toLowerCase().replaceAll(" ", "-") + ".webp";
 }
 
 const opening = 4000;
-const portraitTime = 5000;
+export const portraitTime = 7000;
 export const memorialDuration = opening + portraits.length * portraitTime;
 
 export type Slide = "preload" | "opening" | number;

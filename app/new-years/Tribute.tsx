@@ -1,7 +1,7 @@
 import Image from "next/image";
-import { memo } from "react";
+import { memo, type CSSProperties } from "react";
 import { preload } from "react-dom";
-import { photoPath, portraits, type Slide } from "./memoriam";
+import { photoPath, pickLabel, portraits, portraitTime, type Slide } from "./memoriam";
 import styles from "./memoriam.module.css";
 
 function Rule() {
@@ -25,7 +25,12 @@ export default memo(function Tribute({ slide }: { slide: Slide }) {
 
   const person = typeof slide === "number" ? portraits[slide] : null;
   return (
-    <section className={styles.tribute} aria-label="2026 Celebrity Death Draft • In Memoriam" data-last={slide === portraits.length - 1}>
+    <section
+      className={styles.tribute}
+      aria-label="2026 Celebrity Death Draft • In Memoriam"
+      data-last={slide === portraits.length - 1}
+      style={{ "--portrait-time": `${portraitTime}ms` } as CSSProperties}
+    >
       <a href="/new-years/memoriam/credits.txt" className="sr-only" tabIndex={-1}>Photo credits and licenses</a>
       {person ? (
         <figure key={person.pick} className={styles.portrait}>
@@ -43,7 +48,7 @@ export default memo(function Tribute({ slide }: { slide: Slide }) {
             <p className={styles.age}>Age {person.age}</p>
             <div className={styles.credit}>
               <p>Drafted by <strong>{person.player}</strong></p>
-              <p className={styles.kicker}>No. {person.pick} overall</p>
+              <p className={styles.kicker}>{pickLabel(person)}</p>
             </div>
           </figcaption>
         </figure>
