@@ -1,0 +1,149 @@
+@font-face {
+  font-family: Memorial;
+  src: url("/new-years/memoriam/normal.woff2") format("woff2");
+  font-weight: 500;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: Memorial;
+  src: url("/new-years/memoriam/italic.woff2") format("woff2");
+  font-style: italic;
+  font-weight: 500;
+  font-display: swap;
+}
+
+.tribute {
+  --champagne: #e6c994;
+  --unit: min(1vw, 1.78dvh);
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  isolation: isolate;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 45% 45%, #15212c, #04070c 76%);
+  color: #fffaf0;
+  text-align: center;
+  font: 500 calc(3 * var(--unit))/1.1 Memorial, "Times New Roman", serif;
+  animation: appear 750ms ease both;
+}
+
+.tribute::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: url("/new-years/queensboro.webp") center bottom / 100% 100% no-repeat;
+  filter: grayscale(1);
+  mix-blend-mode: screen;
+  opacity: 0.21;
+  mask-image: linear-gradient(#000, #0004 42%, #000 94%);
+}
+
+.tribute[data-last="true"] { animation: disappear 850ms ease 4.15s both; }
+.tribute[data-last="true"] .portrait { animation: appear 460ms ease both; }
+
+.slate, .portrait {
+  position: absolute;
+  inset: 0;
+}
+
+.slate, .caption {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-shadow: 0 0.08em 0.8em #0009;
+}
+
+.kicker {
+  font: 500 0.5em/1.3 -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.27em;
+  padding-left: 0.27em;
+  color: var(--champagne);
+}
+
+.kicker span { margin: 0 0.3em; }
+
+.rule {
+  width: 9em;
+  color: var(--champagne);
+  margin: 0.48em auto 0.76em;
+}
+
+.slate {
+  padding-bottom: 5dvh;
+  animation: appear 800ms both, disappear 450ms ease 3.55s forwards;
+}
+.slate h2 { font-size: 3.65em; font-style: italic; line-height: 1; }
+.slate .year {
+  margin-top: 0.42em;
+  font-size: 1.45em;
+  color: var(--champagne);
+  letter-spacing: 0.25em;
+  padding-left: 0.25em;
+}
+
+.portrait { animation: appear 460ms ease both, disappear 380ms ease 4.62s forwards; }
+
+/* Fixed archival stills, feathered into the Manhattan skyline at the spine. */
+.photo {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: min(60%, 110dvh);
+  mask-image: linear-gradient(90deg, transparent, #000 35%);
+}
+
+.photo img { object-fit: cover; }
+
+.photo::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse 72% 90% at 55% 36%, transparent 39%, #0306096b 83%, #04070c);
+}
+
+.caption {
+  position: absolute;
+  inset: 0 49% 0 0;
+}
+
+.caption h2 {
+  width: min-content;
+  font-size: 2.78em;
+  line-height: 0.97;
+  letter-spacing: -0.035em;
+}
+
+.age {
+  font-size: 1.16em;
+  font-style: italic;
+  margin-top: 0.5em;
+  color: var(--champagne);
+}
+
+.credit {
+  margin-top: 1.85em;
+  font-size: 0.96em;
+  line-height: 1.3;
+}
+
+.credit strong { font-weight: inherit; font-style: italic; }
+.credit .kicker { margin-top: 0.62em; font-size: 0.44em; letter-spacing: 0.2em; }
+
+@keyframes appear { from { opacity: 0; } to { opacity: 1; } }
+@keyframes disappear { from { opacity: 1; } to { opacity: 0; } }
+
+@media (max-aspect-ratio: 1/1) {
+  .tribute { --unit: min(1.7vw, 1dvh); }
+  .photo { inset: 0 0 40%; width: 100%; mask-image: linear-gradient(black 56%, transparent); }
+  .caption { inset: 49% 0 0; }
+  .caption h2 { width: auto; }
+  .credit { margin-top: 1em; }
+  .slate h2 { font-size: 2.7em; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tribute[data-last], .tribute[data-last] .portrait, .slate { animation: none; }
+}

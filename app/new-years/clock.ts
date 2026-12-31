@@ -1,3 +1,5 @@
+import { memorialAt, memorialDuration } from "./memoriam";
+
 const eastern = new Intl.DateTimeFormat("en-US", {
   timeZone: "America/New_York",
   hourCycle: "h23",
@@ -38,7 +40,8 @@ const eveningWithBrian = [...views, "countdown", "brian"] as const;
 const overnightWithBrian = [...overnight, "countdown", "brian"] as const;
 export type Preview = { minute: number; slot: number };
 export const finalSeconds = 60;
-const bulletinDelay = 10_000;
+const cueDelay = 10_000;
+const countdownLock = 4 * 60;
 export const bulletinDuration = 30_000;
 const rehearsalOffsets = {
   m: -15_000,
@@ -48,24 +51,32 @@ const rehearsalOffsets = {
 export type Rehearsal = { key: keyof typeof rehearsalOffsets; start: number };
 
 // A second press cancels the cue. Leave the live finale and projection uninterrupted.
-export function toggleBulletin(time: number, current?: number) {
-  if (current !== undefined && time < current + bulletinDuration) return undefined;
+function toggleCue(time: number, current: number | undefined, duration: number, reserve: number) {
+  if (current !== undefined && time < current + duration) return undefined;
   const elapsed = secondsIntoDay(time) * 1000 + time % 1000;
-  if (elapsed < 120_000 || elapsed + bulletinDelay + bulletinDuration > (86400 - finalSeconds) * 1000) {
+  if (elapsed < 120_000 || elapsed + cueDelay + duration > (86400 - reserve) * 1000) {
     return undefined;
   }
-  return time + bulletinDelay;
+  return time + cueDelay;
 }
 
-export function displayAt(time: number, preview?: Preview, rehearsal?: Rehearsal, cue?: number) {
+export function toggleBulletin(time: number, current?: number) {
+  return toggleCue(time, current, bulletinDuration, finalSeconds);
+}
+
+export function toggleMemorial(time: number, current?: number) {
+  return toggleCue(time, current, memorialDuration, countdownLock);
+}
+
+export function displayAt(time: number, preview?: Preview, rehearsal?: Rehearsal, cue?: number, memorialCue?: number) {
   const realElapsed = secondsIntoDay(time);
   // All rehearsals finish at 00:02:15. Never replace the real midnight show.
   const elapsed = rehearsal ? time - rehearsal.start : -1;
   const simulatedMs = rehearsal ? elapsed + rehearsalOffsets[rehearsal.key] : 0;
   const rehearsing = elapsed >= 0 && simulatedMs < 135_000 &&
-    realElapsed >= 120 && realElapsed < 86400 - 4 * 60;
+    realElapsed >= 120 && realElapsed < 86400 - countdownLock;
   // Only move the show clock. Progress and draft odds keep their live values.
-  const realSeconds = realElapsed >= 86400 - 4 * 60 ? realElapsed - 86400 : realElapsed;
+  const realSeconds = realElapsed >= 86400 - countdownLock ? realElapsed - 86400 : realElapsed;
   const showMs = rehearsing ? simulatedMs : realSeconds * 1000 + time % 1000;
   const sinceMidnight = Math.floor(showMs / 1000);
   const countUp = sinceMidnight >= 0 && sinceMidnight < 6 * 3600;
@@ -94,6 +105,7 @@ export function displayAt(time: number, preview?: Preview, rehearsal?: Rehearsal
   return {
     seconds, brianSeconds, countUp, minute, slot, locked, slots: rotation.length, view, launchMs,
     bulletinAt: inBulletin ? cue : null, returning,
+    memorial: locked || rehearsing || inBulletin ? null : memorialAt(time, memorialCue),
     midnightAt, showMidnight: midnightAt !== null && sinceMidnight >= -finalSeconds,
     rehearsing, progress: yearProgress(time),
   };

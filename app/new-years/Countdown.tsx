@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { finalSeconds, bulletinDuration, displayAt, toggleBulletin, type Preview, type Rehearsal } from "./clock";
+import { finalSeconds, bulletinDuration, displayAt, toggleBulletin, toggleMemorial, type Preview, type Rehearsal } from "./clock";
+import Tribute from "./Tribute";
 import Midnight from "./Midnight";
 import Bulletin from "./Bulletin";
 import DraftNight from "./DraftNight";
@@ -185,14 +186,17 @@ export default function Countdown({ children }: { children: React.ReactNode }) {
     let preview: Preview | undefined;
     let rehearsal: Rehearsal | undefined;
     let cue: number | undefined;
+    let memorialCue: number | undefined;
     function tick() {
       window.clearTimeout(timeout);
       const now = Date.now();
       if (cue !== undefined && now >= cue + bulletinDuration) cue = undefined;
-      const next = displayAt(now, preview, rehearsal, cue);
+      const next = displayAt(now, preview, rehearsal, cue, memorialCue);
       setFrame(next);
       if (!next.rehearsing) rehearsal = undefined;
       let delay = 1000 - ((now - (rehearsal?.start ?? 0)) % 1000);
+      if (next.memorial) delay = Math.min(delay, next.memorial.nextIn);
+      else memorialCue = undefined;
       if (cue !== undefined) {
         const end = cue + bulletinDuration;
         const boundary = now < cue ? cue : now < end - 1000 ? end - 1000 : end;
@@ -203,13 +207,19 @@ export default function Countdown({ children }: { children: React.ReactNode }) {
     function switchView(event: KeyboardEvent) {
       if (event.repeat || event.metaKey || event.ctrlKey || event.altKey) return;
       const letter = event.key.toLowerCase();
-      if (letter === "b" && !rehearsal) {
+      if (letter === "i" && !rehearsal && cue === undefined) {
+        memorialCue = toggleMemorial(Date.now(), memorialCue);
+        tick();
+        return;
+      }
+      if (letter === "b" && !rehearsal && memorialCue === undefined) {
         cue = toggleBulletin(Date.now(), cue);
         tick();
         return;
       }
       if (letter === "p" || letter === "m") {
         cue = undefined;
+        memorialCue = undefined;
         const key = letter === "m" && event.shiftKey ? "shift+m" : letter;
         rehearsal = rehearsal?.key === key ? undefined : { key, start: Date.now() };
         preview = undefined;
@@ -218,7 +228,7 @@ export default function Countdown({ children }: { children: React.ReactNode }) {
       }
       if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
       const { minute, slot, slots, locked, bulletinAt } = displayAt(Date.now(), preview, rehearsal, cue);
-      if (locked || bulletinAt !== null) return;
+      if (locked || bulletinAt !== null || memorialCue !== undefined) return;
       const direction = event.key === "ArrowRight" ? 1 : -1;
       preview = { minute, slot: (slot + direction + slots) % slots };
       tick();
@@ -259,6 +269,7 @@ export default function Countdown({ children }: { children: React.ReactNode }) {
       {frame && <DraftNight minute={frame.minute} visible={frame.view === "draft"} />}
       <Projection visible={frame?.view === "winner"} launchMs={frame?.launchMs ?? null} />
       {frame?.bulletinAt != null && <Bulletin start={frame.bulletinAt} />}
+      {frame?.memorial && <Tribute slide={frame.memorial.slide} />}
       <Controls />
     </div>
   );
