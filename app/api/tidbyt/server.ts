@@ -1,4 +1,5 @@
 import { movieFrames } from "@/lib/tidbyt/renderers/movie.mjs";
+import { ratingsFrame } from "@/lib/tidbyt/ratings.mjs";
 import { unstable_cache } from "next/cache";
 import { nightClock } from "@/lib/tidbyt/night.mjs";
 import { createRadar, download } from "@/lib/tidbyt/radar/history.mjs";
@@ -52,6 +53,8 @@ export async function render(
   if (!row) return encodeFrames([new Uint8Array(6144)]);
   if (!definition) throw Error("Unknown app.");
   validate(row, definition);
+  if (row.app === "ratings" && definition.renderer === "pixels")
+    return encodeFrames([ratingsFrame(row.name)]);
   if (definition.renderer === "movie-night") {
     if (!definition.movieTitle) return null;
     const { frames, delay } = movieFrames(definition.movieTitle, row.seconds);
