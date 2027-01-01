@@ -159,6 +159,11 @@ function RotationManager({ owner }: { owner: string }) {
   return (
     <>
       <AppHeader onDisplay={() => open("display")} />
+      {state.rows.some((row) => row.app === "ratings") && (
+        <Link className="block py-3 font-semibold text-sky-300" href="/tidbyt/ratings">
+          Ryan &amp; Scoot · Ratings →
+        </Link>
+      )}
       <details
         id="health"
         data-state={warning ? "warning" : "ok"}
