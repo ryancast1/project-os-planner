@@ -10,6 +10,7 @@ import {
   encodeFrames,
   renderFrames,
   frameDelay,
+  trichTurn,
 } from "@/lib/tidbyt/frames.mjs";
 import {
   validate,
@@ -44,6 +45,7 @@ export async function render(
   row: Placement | null,
   definition: Definition | null,
   clock?: { at: number; seconds: number },
+  segment?: { dwell: number; remaining: number },
 ) {
   if (clock) {
     const { frames, delays } = nightClock(clock.at, clock.seconds);
@@ -52,6 +54,10 @@ export async function render(
   if (!row) return encodeFrames([new Uint8Array(6144)]);
   if (!definition) throw Error("Unknown app.");
   validate(row, definition);
+  if (definition.renderer === "trich") {
+    const { frames, delays } = trichTurn(definition, row.seconds, segment);
+    return encodeFrames(frames, delays);
+  }
   if (definition.renderer === "movie-night") {
     if (!definition.movieTitle) return null;
     const { frames, delay } = movieFrames(definition.movieTitle, row.seconds);
