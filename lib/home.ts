@@ -1,7 +1,8 @@
 export const ranges = {
   Today: { scale: "max", seconds: 300, months: 0, label: "Since midnight" },
-  "1D": { scale: "max", seconds: 300, months: 0, label: "Last 24 hours" },
-  "7D": { scale: "30min", seconds: 1800, months: 0, label: "Last 7 days" },
+  "6H": { scale: "max", seconds: 300, hours: 6, label: "Last 6 hours" },
+  "1D": { scale: "max", seconds: 300, hours: 24, label: "Last 24 hours" },
+  "7D": { scale: "30min", seconds: 1800, hours: 168, label: "Last 7 days" },
   "1M": { scale: "1hour", seconds: 3600, months: 1, label: "Last month" },
   "3M": { scale: "1day", seconds: 86400, months: 3, label: "Last 3 months" },
   "6M": { scale: "1day", seconds: 86400, months: 6, label: "Last 6 months" },
@@ -28,8 +29,9 @@ export type HomeData = {
 // All API timestamps are Unix seconds. Recheck the offset at the target date
 // because the UTC offset at midnight may differ from the one at noon.
 export function historyWindow(range: RangeKey, anchor: number, timezone: string, offset = 0) {
-  if (range === "1D" || range === "7D") {
-    const duration = (range === "1D" ? 1 : 7) * 86400;
+  const config = ranges[range];
+  if ("hours" in config) {
+    const duration = config.hours * 3600;
     const end = anchor - offset * duration;
     return { start: end - duration, end };
   }
@@ -42,7 +44,7 @@ export function historyWindow(range: RangeKey, anchor: number, timezone: string,
     return Date.UTC(fields.year, fields.month - 1, fields.day, fields.hour, fields.minute, fields.second) / 1000;
   }
   const now = wallTime(anchor);
-  const { months, scale } = ranges[range];
+  const { months, scale } = config;
 
   // Derive every boundary from the original date so going through February
   // doesn't permanently move a March 31 anchor to the 28th.

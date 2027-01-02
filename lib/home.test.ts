@@ -45,6 +45,16 @@ test("Today steps through complete apartment days, including 23 and 25 hour days
   }
 });
 
+test("6H shows the last six hours and pages across the spring clock change", () => {
+  const anchor = time("2026-03-08T12:15Z");
+  assert.deepEqual(historyWindow("6H", anchor, zone), {
+    start: time("2026-03-08T06:15Z"), end: anchor,
+  });
+  assert.deepEqual(historyWindow("6H", anchor, zone, 1), {
+    start: time("2026-03-08T00:15Z"), end: time("2026-03-08T06:15Z"),
+  });
+});
+
 test("1D and 7D move by fixed rolling periods even across daylight saving", () => {
   const anchor = time("2026-03-09T13:45Z");
   for (const range of ["1D", "7D"] as const) {

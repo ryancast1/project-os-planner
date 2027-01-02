@@ -26,10 +26,15 @@ export default function HistoryChart({ data, index, fahrenheit, metric }: {
   const rows = useMemo(() => chartReadings(data, index, fahrenheit), [data, index, fahrenheit]);
   const hasData = rows.length > 0;
   const { start, end, range, timezone } = data;
-  const { scale, seconds } = ranges[range];
-  const label = data.offset ? (range === "Today" ? "Full day" : range === "1D" ? "24 hours" : "") : ranges[range].label;
+  const config = ranges[range];
+  const { scale, seconds } = config;
   const daily = scale === "1day";
   const withinDay = scale === "max";
+  let label: string = config.label;
+  if (data.offset) {
+    label = range === "Today" ? "Full day" : "";
+    if (withinDay && "hours" in config) label = config.hours + " hours";
+  }
   const date = useMemo(() => new Intl.DateTimeFormat("en-US", { timeZone: timezone, month: "short", day: "numeric" }), [timezone]);
   const hour = useMemo(() => new Intl.DateTimeFormat("en-US", { timeZone: timezone, hour: "numeric", minute: "2-digit" }), [timezone]);
   const stamp = (t: number) => date.format(t * 1000) + (daily ? "" : " · " + hour.format(t * 1000));
@@ -71,7 +76,8 @@ export default function HistoryChart({ data, index, fahrenheit, metric }: {
   }
 
   const capacity = Math.max(2, Math.floor((right - left) / (withinDay ? 76 : 72)));
-  const tickCount = Math.min(capacity, range === "7D" ? 7 : 12, withinDay ? Math.max(1, Math.floor(span / 60)) : 12);
+  const tickLimit = range === "6H" ? 6 : range === "7D" ? 7 : 12;
+  const tickCount = Math.min(capacity, tickLimit, withinDay ? Math.max(1, Math.floor(span / 60)) : 12);
   const step = withinDay && span / tickCount >= 3600 ? 3600 : 60;
   const timeTicks = Array.from({ length: tickCount + 1 }, (_, i) => {
     const sample = start + span * i / tickCount;

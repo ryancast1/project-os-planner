@@ -84,6 +84,7 @@
   border: 1px solid #313b49;
   border-radius: 12px;
 }
+.navigation span { padding-inline: 6px; text-wrap: balance; }
 .navigation svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .navigation button:hover:enabled { background: #313b49; }
 .navigation button:disabled { opacity: .32; cursor: default; }

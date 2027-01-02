@@ -87,7 +87,8 @@ export default function IndoorWeather() {
     (!page.offset || data.anchor === page.anchor);
   const windowDates = data && historyWindow(range, page.anchor || data.fetchedAt, data.timezone, page.offset);
   const dates = data && windowDates && new Intl.DateTimeFormat("en-US", {
-    timeZone: data.timezone, month: "short", day: "numeric", year: "numeric",
+    timeZone: data.timezone, month: "short", day: "numeric",
+    ...(range === "6H" ? { hour: "numeric", minute: "2-digit" } as const : { year: "numeric" } as const),
   }).formatRange(windowDates.start * 1000, windowDates.end * 1000);
 
   function navigate(delta: -1 | 1) {
