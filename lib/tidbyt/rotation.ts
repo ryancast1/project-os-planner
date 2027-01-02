@@ -88,9 +88,11 @@ export type Definition = {
     | "inout"
     | "barometer"
     | "dashboard"
+    | "nfl-week"
     | "nfl"
     | "nfl-probability";
   movieTitle?: string | null;
+  nflGame?: string;
   defaults: Record<string, string>;
   privacy: "private";
   delayMs?: number;
@@ -162,7 +164,7 @@ export function validate(row: Placement, def: Definition) {
     !s ||
     Array.isArray(s) ||
     typeof s !== "object" ||
-    (def.renderer === "nfl" || def.renderer === "nfl-probability"
+    (def.renderer === "nfl"
       ? Object.keys(s).some((key) => key !== "game") ||
         ("game" in s &&
           (typeof s.game !== "string" || !/^\d{1,12}$/.test(s.game)))

@@ -41,3 +41,7 @@ Green indicates recent successful delivery without an active render retry or syn
 ## Movie Night
 
 The private `movie-night` renderer has empty settings. It reads the first titled movie linked to a planner session for Today, ordered by the planner's day order and creation time, regardless of watch or completion status. Like the NYC planner, it rolls over at 03:00 Eastern. A day without a movie excludes the placement before pin selection. Titles stay out of the catalog, placement settings and playback log.
+
+## NFL
+
+NFL Week (`nfl-week`) always uses the full weekly board, up to four matchups per page. Its duration is per page. NFL (`nfl`) shows live games, or the sole game on a New York calendar day. An optional `settings.game` ESPN event ID takes priority until it leaves the weekly board. Win Probability (`nfl-probability`) uses the first NFL placement’s pick even when muted and skips non-live games or missing charts. Both full-screen apps use their own seconds per game, subject to the 65-second multi-frame and 295-second turn limits. The game picker lives in NFL only.

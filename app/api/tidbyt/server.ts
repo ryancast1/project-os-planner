@@ -78,6 +78,7 @@ export async function render(
       loop: String(Math.min(row.seconds, Number(row.settings.loop))),
     });
   if (
+    definition.renderer === "nfl-week" ||
     definition.renderer === "nfl" ||
     definition.renderer === "nfl-probability"
   ) {
@@ -86,7 +87,9 @@ export async function render(
       row.seconds,
       undefined,
       undefined,
-      row.settings.game,
+      definition.renderer === "nfl-probability"
+        ? definition.nflGame
+        : row.settings.game,
     );
     if (!turn) return null;
     return {
