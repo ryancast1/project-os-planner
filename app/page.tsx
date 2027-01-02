@@ -16,6 +16,7 @@ const apps = [
   { href: "/books", title: "Books", icon: "book-v2.png" },
   { href: "/tidbyt", title: "Tidbyt", icon: "tidbyt-wide.png" },
   { href: "/packing", title: "Packing", icon: "packing.png" },
+  { href: "/sex-log", title: "Sex Log", icon: "sex-log.svg" },
   { href: "/sick", title: "Sick Log", icon: "sick.png" },
   { href: "/cc", title: "CC", icon: "cc.png" },
   { href: "/database", title: "Database", icon: "database.png" },
@@ -29,7 +30,7 @@ export default function HomePage() {
         <h1>RyanOS</h1>
         <nav aria-label="Apps" className={styles.grid}>
           {apps.map(({ href, title, icon }) => (
-            <Link key={href} href={href} className={styles.app}>
+            <Link key={href} href={href} aria-label={title} className={styles.app}>
               <span
                 className={href === "/tidbyt" ? `${styles.icon} ${styles.tidbyt}` : styles.icon}
                 aria-hidden="true"
@@ -40,7 +41,6 @@ export default function HomePage() {
                   <CalendarIcon />
                 )}
               </span>
-              {title}
             </Link>
           ))}
         </nav>
