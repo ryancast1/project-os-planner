@@ -38,7 +38,6 @@ export default function SexLogPage() {
     <main className={styles.page}>
       <div className={styles.shell}>
         <header className={styles.header}>
-          <h1>Sex Log</h1>
           <Link href="/">Home</Link>
         </header>
         {owner && <Log key={owner} owner={owner} />}
@@ -136,11 +135,11 @@ function Log({ owner }: { owner: string }) {
   return (
     <>
       <div className={styles.quick}>
-        <button disabled={busy} onClick={() => write({ solo: true })}>
-          <strong>S</strong>Solo
+        <button aria-label="Solo" disabled={busy} onClick={() => write({ solo: true })}>
+          S
         </button>
-        <button disabled={busy} onClick={() => open("new")}>
-          <strong>P</strong>Partnered
+        <button aria-label="Partnered" disabled={busy} onClick={() => open("new")}>
+          P
         </button>
       </div>
       {!editor && error && <p role="alert">{error}</p>}

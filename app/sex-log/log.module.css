@@ -16,8 +16,7 @@
 .page button:active { opacity: .7; }
 .page :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .header, .row, .actions, .toast { display: flex; align-items: center; }
-.header { justify-content: space-between; padding-bottom: 20px; }
-.header h1 { font-size: 28px; font-weight: 600; letter-spacing: -.035em; }
+.header { justify-content: flex-end; padding-bottom: 20px; }
 .header a {
   border: 1px solid #404040;
   border-radius: 999px;
@@ -30,23 +29,17 @@
 .quick button {
   display: grid;
   place-content: center;
-  gap: 8px;
   height: clamp(120px, 38vw, 168px);
   background: #151516;
   border: 1px solid #303033;
   border-radius: 20px;
-  font-size: 14px;
-  font-weight: 500;
-  color: #bcbcc2;
-}
-.quick strong {
   font-size: clamp(54px, 15vw, 68px);
   font-weight: 650;
   color: #fafafa;
   line-height: 1;
 }
 .quick button:last-child { background: #1d1b23; border-color: #35313e; }
-.quick button:last-child strong, .rating, .stars [data-filled=true], .toast button { color: var(--accent); }
+.quick button:last-child, .rating, .stars [data-filled=true], .toast button { color: var(--accent); }
 
 .history { color: var(--muted); font-size: 14px; }
 .history > p { margin-top: 36px; text-align: center; }
