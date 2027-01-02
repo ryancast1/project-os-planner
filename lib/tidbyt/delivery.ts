@@ -6,6 +6,7 @@ type Selection = {
   id: string | null;
   revision: number;
   dwell: number;
+  remaining?: number;
   brightness: number;
   rainAt?: number | null;
   dataAt?: number | null;
@@ -32,6 +33,7 @@ type Delivery = {
     row: Placement | null,
     definition: Definition | null,
     clock?: { at: number; seconds: number },
+    segment?: { dwell: number; remaining: number },
   ) => Promise<Rendered>;
 };
 
@@ -52,7 +54,10 @@ async function timedRender(
       plan.source === "clock" && plan.nightAt != null
         ? { at: plan.nightAt, seconds: plan.dwell }
         : undefined;
-    render(plan.row ?? null, plan.definition ?? null, clock)
+    render(plan.row ?? null, plan.definition ?? null, clock, {
+      dwell: plan.dwell,
+      remaining: plan.remaining ?? 0,
+    })
       .then(resolve, reject)
       .finally(() => deadline.removeEventListener("abort", stop));
   });
