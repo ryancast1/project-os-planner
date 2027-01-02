@@ -23,11 +23,9 @@ import { nflGames, renderPreview } from "./preview";
 function GamePicker({
   value,
   change,
-  probability,
 }: {
   value: string;
   change: (id: string) => void;
-  probability: boolean;
 }) {
   const [games, setGames] = useState<{ id: string; label: string }[]>();
   const [failed, setFailed] = useState(false);
@@ -45,12 +43,12 @@ function GamePicker({
   return (
     <>
       <label>
-        Game this week
+        Game for NFL and Win Probability
         <select
           value={expired ? "" : value}
           onChange={(e) => change(e.target.value)}
         >
-          <option value="">All live games</option>
+          <option value="">Automatic</option>
           {!games && value && <option value={value}>Saved game</option>}
           {games?.map((g) => (
             <option key={g.id} value={g.id}>
@@ -73,10 +71,9 @@ function GamePicker({
         !games && <p className="hint">Loading this week’s games…</p>
       )}
       <p className="hint">
-        {probability
-          ? "One chart per live game. Skips this turn when no matching game is live."
-          : "Full screen per live game. A pick takes priority during live games and on its game day. On off days the whole week plays at 5 seconds per page."}{" "}
-        Picks reset when the week changes.
+        Automatic shows every live game, or the only game today before and after
+        kickoff. A pick takes priority all week and also selects the live
+        probability chart. Picks reset with the weekly schedule.
       </p>
     </>
   );
@@ -350,7 +347,7 @@ export function Editor({
                 ? "Quote · " + new Date(marketAt).toLocaleString()
                 : waiting,
             );
-          else if (renderer === "nfl" || renderer === "nfl-probability")
+          else if (renderer.startsWith("nfl"))
             setMessage("NFL · ESPN · " + preview.seconds + " seconds total");
           else if (renderer === "movie-night") setMessage("Today · Planner");
           else if (renderer === "subway")
@@ -457,15 +454,29 @@ export function Editor({
               ))}
             </select>
           </label>
-          {nfl && (
+          {definition.renderer === "nfl-week" && (
+            <p className="hint">
+              The full week, up to four games per page. L means live and F means
+              final.
+            </p>
+          )}
+          {definition.renderer === "nfl-probability" && (
+            <p className="hint">
+              Follows the game picker in NFL. Only live games with a chart play.
+            </p>
+          )}
+          {definition.renderer === "nfl" && (
             <GamePicker
               value={s.game ?? ""}
-              probability={definition.renderer === "nfl-probability"}
               change={(game) => update({ settings: game ? { game } : {} })}
             />
           )}
           <label htmlFor="app-seconds">
-            {nfl ? "Seconds per game" : "Seconds per screen"}
+            {nfl
+              ? "Seconds per game"
+              : definition.renderer === "nfl-week"
+                ? "Seconds per page"
+                : "Seconds per screen"}
           </label>
           <div className="seconds-editor">
             <input
