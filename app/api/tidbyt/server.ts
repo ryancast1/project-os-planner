@@ -94,8 +94,16 @@ export async function render(
       dwell: turn.dwell,
     };
   }
+  const seconds = segment?.dwell ?? row.seconds;
   return encodeFrames(
-    renderFrames({ ...row, app: definition.renderer }, definition),
-    frameDelay(definition),
+    renderFrames(
+      {
+        ...row,
+        app: definition.renderer,
+        seconds,
+      },
+      definition,
+    ),
+    frameDelay(definition, seconds),
   );
 }
